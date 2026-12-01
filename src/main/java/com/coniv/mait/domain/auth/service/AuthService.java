@@ -44,11 +44,11 @@ public class AuthService {
 	}
 
 	public String getAccessTokenFromCode(String code) {
-		String mayBeAccessToken = oauthAccessCodeRedisRepository.findByCode(code);
-		if (mayBeAccessToken == null) {
+		String accessToken = oauthAccessCodeRedisRepository.consumeByCode(code);
+		if (accessToken == null) {
 			throw new LoginFailException("유효하지 않은 코드입니다.");
 		}
-		return mayBeAccessToken;
+		return accessToken;
 	}
 
 	public void logout(final Long userId, final String accessToken, final String refreshToken) {
