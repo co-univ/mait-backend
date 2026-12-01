@@ -48,8 +48,14 @@ public class UserService {
 		UserEntity user = userEntityRepository.findById(userId)
 			.orElseThrow(() -> new EntityNotFoundException("User not found with id: " + userId));
 
-		String code = userNickNameGenerator.generateNicknameCode(newNickname);
-		user.updateNickname(newNickname, code);
+		String normalizedNickname = newNickname.trim();
+		String existingCode = user.getNicknameCode();
+		if (normalizedNickname.equals(user.getNickname()) && existingCode != null && existingCode.matches("[0-9]{4}")) {
+			return UserDto.from(user);
+		}
+
+		String code = userNickNameGenerator.generateNicknameCode(normalizedNickname);
+		user.updateNickname(normalizedNickname, code);
 
 		return UserDto.from(user);
 	}

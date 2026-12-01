@@ -16,11 +16,14 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-@Table(name = "users", uniqueConstraints = @UniqueConstraint(columnNames = {"nickname", "code"}))
+@Table(name = "users", uniqueConstraints = @UniqueConstraint(
+	name = UserEntity.NICKNAME_CODE_CONSTRAINT, columnNames = {"nickname", "code"}))
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UserEntity extends BaseTimeEntity {
+
+	public static final String NICKNAME_CODE_CONSTRAINT = "UKc9mr6w730ipv9a8dijbh7jaq8";
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -79,7 +82,7 @@ public class UserEntity extends BaseTimeEntity {
 	}
 
 	public void updateNickname(final String nickname, final String nicknameCode) {
-		this.nickname = nickname;
+		this.nickname = nickname.trim();
 		this.nicknameCode = nicknameCode;
 	}
 

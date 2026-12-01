@@ -67,12 +67,9 @@ class UserServiceTest {
 		String newNickname = "새로운닉네임";
 		String generatedCode = "1234";
 
-		UserEntity mockUser = mock(UserEntity.class);
-		when(mockUser.getId()).thenReturn(userId);
-		when(mockUser.getNickname()).thenReturn(newNickname);
-		when(mockUser.getNicknameCode()).thenReturn(generatedCode);
+		UserEntity user = UserEntity.localLoginUser("user@example.com", "password", "사용자", "기존닉네임");
 
-		when(userEntityRepository.findById(userId)).thenReturn(Optional.of(mockUser));
+		when(userEntityRepository.findById(userId)).thenReturn(Optional.of(user));
 		when(userNickNameGenerator.generateNicknameCode(newNickname)).thenReturn(generatedCode);
 
 		// when
@@ -81,7 +78,6 @@ class UserServiceTest {
 		// then
 		verify(userEntityRepository).findById(userId);
 		verify(userNickNameGenerator).generateNicknameCode(newNickname);
-		verify(mockUser).updateNickname(newNickname, generatedCode);
 
 		assertThat(result.getNickname()).isEqualTo(newNickname);
 		assertThat(result.getNicknameCode()).isEqualTo(generatedCode);
