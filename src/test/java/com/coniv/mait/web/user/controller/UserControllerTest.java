@@ -11,6 +11,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -28,6 +30,8 @@ import com.coniv.mait.global.filter.JwtAuthorizationFilter;
 import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.coniv.mait.web.user.dto.UpdateNicknameRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import jakarta.servlet.http.Cookie;
 
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -168,5 +172,29 @@ class UserControllerTest {
 			.andExpect(jsonPath("$.data.nickname").value(randomNickname));
 
 		verify(userService).getRandomNickname();
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+		"null | 정책 확인 항목은 필수입니다.",
+		"{\"policyId\":1} | 동의 여부는 필수입니다.",
+		"{\"isChecked\":true} | 정책 ID는 필수입니다."
+	})
+	@DisplayName("회원가입 API - 약관 목록 항목 및 필수 필드 검증")
+	void signup_MalformedPolicyCheck_BadRequest(String malformedCheck, String reason) throws Exception {
+		// given
+		String request = """
+			{"nickname":"신규닉네임","policyChecks":[%s]}
+			""".formatted(malformedCheck);
+
+		// when & then
+		mockMvc.perform(post("/api/v1/users/sign-up")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(request)
+				.cookie(new Cookie("OAUTH_SIGNUP_KEY", "signup-token")))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.reasons[0]").value(reason));
+
+		verifyNoInteractions(userService);
 	}
 }
