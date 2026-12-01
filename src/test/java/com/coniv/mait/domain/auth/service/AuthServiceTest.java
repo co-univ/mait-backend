@@ -14,7 +14,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
-import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
+import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRotation;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRotation.Result;
 import com.coniv.mait.global.exception.custom.LoginFailException;
 
@@ -28,7 +28,7 @@ class AuthServiceTest {
 	private JwtTokenProvider jwtTokenProvider;
 
 	@Mock
-	private RefreshTokenRepository refreshTokenRepository;
+	private RefreshTokenRotation refreshTokenRotation;
 
 	@Mock
 	private BlackListRepository blackListRepository;
@@ -44,7 +44,7 @@ class AuthServiceTest {
 
 		given(jwtTokenProvider.getUserId(refreshToken)).willReturn(userId);
 		given(jwtTokenProvider.getExpirationMillis(newToken.refreshToken())).willReturn(expirationMillis);
-		given(refreshTokenRepository.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis))
+		given(refreshTokenRotation.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis))
 			.willReturn(Result.ROTATED);
 
 		// when
@@ -68,7 +68,7 @@ class AuthServiceTest {
 			.isInstanceOf(BadCredentialsException.class)
 			.hasMessage("Refresh token is blacklisted");
 
-		then(refreshTokenRepository).shouldHaveNoInteractions();
+		then(refreshTokenRotation).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -80,7 +80,7 @@ class AuthServiceTest {
 
 		Token newToken = givenReplacementToken(userId);
 		given(jwtTokenProvider.getUserId(refreshToken)).willReturn(userId);
-		given(refreshTokenRepository.rotate(eq(userId), eq(refreshToken), eq(newToken.refreshToken()), anyLong()))
+		given(refreshTokenRotation.rotate(eq(userId), eq(refreshToken), eq(newToken.refreshToken()), anyLong()))
 			.willReturn(Result.MISSING);
 
 		// when & then
@@ -98,7 +98,7 @@ class AuthServiceTest {
 
 		Token newToken = givenReplacementToken(userId);
 		given(jwtTokenProvider.getUserId(requestToken)).willReturn(userId);
-		given(refreshTokenRepository.rotate(eq(userId), eq(requestToken), eq(newToken.refreshToken()), anyLong()))
+		given(refreshTokenRotation.rotate(eq(userId), eq(requestToken), eq(newToken.refreshToken()), anyLong()))
 			.willReturn(Result.MISMATCH);
 
 		// when & then

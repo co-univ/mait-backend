@@ -17,24 +17,18 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
-import org.springframework.data.redis.repository.configuration.EnableRedisRepositories;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
-import com.coniv.mait.domain.user.repository.UserEntityRepository;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
-import com.coniv.mait.global.auth.jwt.cache.OauthAccessCodeRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
-import com.coniv.mait.global.config.RedisConfig;
 import com.coniv.mait.global.exception.custom.LoginFailException;
 
 import io.jsonwebtoken.Claims;
@@ -43,11 +37,12 @@ import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.security.WeakKeyException;
 
-@SpringBootTest(classes = {RedisConfig.class, AuthService.class, JwtTokenProvider.class,
-	RefreshTokenRotationIntegrationTest.RepositoryConfig.class}, properties = {
-		"jwt.secretKey=" + RefreshTokenRotationIntegrationTest.SIGNING_KEY,
-		"jwt.refresh.expiration=123456"
-	})
+@SpringBootTest(properties = {
+	"spring.datasource.url=jdbc:h2:mem:refresh_rotation;MODE=MySQL;DATABASE_TO_UPPER=false",
+	"jwt.secretKey=" + RefreshTokenRotationIntegrationTest.SIGNING_KEY,
+	"jwt.refresh.expiration=123456"
+})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @ActiveProfiles("test")
 class RefreshTokenRotationIntegrationTest {
 
@@ -71,15 +66,6 @@ class RefreshTokenRotationIntegrationTest {
 
 	@MockitoSpyBean
 	private JwtTokenProvider jwtTokenProvider;
-
-	@MockitoBean
-	private UserEntityRepository userEntityRepository;
-
-	@MockitoBean
-	private BCryptPasswordEncoder bCryptPasswordEncoder;
-
-	@MockitoBean
-	private OauthAccessCodeRedisRepository oauthAccessCodeRedisRepository;
 
 	@AfterEach
 	void deleteRefreshToken() {
@@ -197,11 +183,7 @@ class RefreshTokenRotationIntegrationTest {
 	}
 
 	private Long storedExpiration() {
-		return redisTemplate.execute(READ_EXPIRATION, List.of(RefreshToken.KEYSPACE + ":" + userId));
+		return redisTemplate.execute(READ_EXPIRATION, List.of("jwtToken:" + userId));
 	}
 
-	@TestConfiguration(proxyBeanMethods = false)
-	@EnableRedisRepositories(basePackageClasses = RefreshTokenRepository.class)
-	static class RepositoryConfig {
-	}
 }

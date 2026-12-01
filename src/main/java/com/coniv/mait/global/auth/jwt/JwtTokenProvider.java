@@ -1,8 +1,9 @@
 package com.coniv.mait.global.auth.jwt;
 
+import static java.util.UUID.*;
+
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.UUID;
 
 import javax.crypto.SecretKey;
 
@@ -37,6 +38,10 @@ public class JwtTokenProvider {
 
 	private final BlackListRepository blackListRepository;
 
+	public long getExpirationMillis(String token) {
+		return parseClaims(token).getExpiration().getTime();
+	}
+
 	public Token createToken(final Long userId) {
 		return Token.builder()
 			.accessToken(generateToken(userId, TokenType.ACCESS, accessExpiration))
@@ -53,7 +58,7 @@ public class JwtTokenProvider {
 
 		return Jwts.builder()
 			.setClaims(claims)
-			.setId(UUID.randomUUID().toString())
+			.setId(randomUUID().toString())
 			.setIssuedAt(new Date())
 			.setExpiration(new Date(System.currentTimeMillis() + expireTime))
 			.signWith(key, SignatureAlgorithm.HS256)
@@ -86,10 +91,6 @@ public class JwtTokenProvider {
 
 	public Long getUserId(String token) {
 		return parseClaims(token).get(USER_ID_CLAIM, Long.class);
-	}
-
-	public long getExpirationMillis(String token) {
-		return parseClaims(token).getExpiration().getTime();
 	}
 
 	private String getTokenType(final String token) {
