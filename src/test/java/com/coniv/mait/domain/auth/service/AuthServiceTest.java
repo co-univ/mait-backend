@@ -3,23 +3,19 @@ package com.coniv.mait.domain.auth.service;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.BDDMockito.*;
 
-import java.util.Optional;
-
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
 
-import com.coniv.mait.global.auth.jwt.BlackList;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
-import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
+import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRotation.Result;
 import com.coniv.mait.global.exception.custom.LoginFailException;
 
 @ExtendWith(MockitoExtension.class)
@@ -38,36 +34,25 @@ class AuthServiceTest {
 	private BlackListRepository blackListRepository;
 
 	@Test
-	@DisplayName("유효한 refresh token이면 새 토큰을 반환하고 기존 토큰을 블랙리스트에 등록한다")
+	@DisplayName("현재 refresh token을 교체한 경우에만 새 토큰을 반환한다")
 	void reissue_Success() {
 		// given
 		String refreshToken = "valid.refresh.token";
 		Long userId = 1L;
-		Token newToken = Token.builder()
-			.accessToken("new.access.token")
-			.refreshToken("new.refresh.token")
-			.build();
+		Token newToken = givenReplacementToken(userId);
+		long expirationMillis = 1_800_000_000_000L;
 
-		willDoNothing().given(jwtTokenProvider).validateRefreshToken(refreshToken);
 		given(jwtTokenProvider.getUserId(refreshToken)).willReturn(userId);
-		given(refreshTokenRepository.findById(userId))
-			.willReturn(Optional.of(new RefreshToken(userId, refreshToken)));
-		given(jwtTokenProvider.createToken(userId)).willReturn(newToken);
+		given(jwtTokenProvider.getExpirationMillis(newToken.refreshToken())).willReturn(expirationMillis);
+		given(refreshTokenRepository.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis))
+			.willReturn(Result.ROTATED);
 
 		// when
 		Token result = authService.reissue(refreshToken);
 
 		// then
-		assertThat(result.accessToken()).isEqualTo("new.access.token");
-		assertThat(result.refreshToken()).isEqualTo("new.refresh.token");
-
-		ArgumentCaptor<BlackList> blackListCaptor = ArgumentCaptor.forClass(BlackList.class);
-		then(blackListRepository).should().save(blackListCaptor.capture());
-		assertThat(blackListCaptor.getValue().getId()).isEqualTo(refreshToken);
-
-		ArgumentCaptor<RefreshToken> refreshTokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
-		then(refreshTokenRepository).should().save(refreshTokenCaptor.capture());
-		assertThat(refreshTokenCaptor.getValue().getRefreshToken()).isEqualTo(newToken.refreshToken());
+		assertThat(result).isEqualTo(newToken);
+		then(blackListRepository).shouldHaveNoInteractions();
 	}
 
 	@Test
@@ -93,9 +78,10 @@ class AuthServiceTest {
 		String refreshToken = "valid.refresh.token";
 		Long userId = 1L;
 
-		willDoNothing().given(jwtTokenProvider).validateRefreshToken(refreshToken);
+		Token newToken = givenReplacementToken(userId);
 		given(jwtTokenProvider.getUserId(refreshToken)).willReturn(userId);
-		given(refreshTokenRepository.findById(userId)).willReturn(Optional.empty());
+		given(refreshTokenRepository.rotate(eq(userId), eq(refreshToken), eq(newToken.refreshToken()), anyLong()))
+			.willReturn(Result.MISSING);
 
 		// when & then
 		assertThatThrownBy(() -> authService.reissue(refreshToken))
@@ -108,17 +94,22 @@ class AuthServiceTest {
 	void reissue_TokenMismatch_ThrowsException() {
 		// given
 		String requestToken = "request.refresh.token";
-		String storedToken = "stored.different.token";
 		Long userId = 1L;
 
-		willDoNothing().given(jwtTokenProvider).validateRefreshToken(requestToken);
+		Token newToken = givenReplacementToken(userId);
 		given(jwtTokenProvider.getUserId(requestToken)).willReturn(userId);
-		given(refreshTokenRepository.findById(userId))
-			.willReturn(Optional.of(new RefreshToken(userId, storedToken)));
+		given(refreshTokenRepository.rotate(eq(userId), eq(requestToken), eq(newToken.refreshToken()), anyLong()))
+			.willReturn(Result.MISMATCH);
 
 		// when & then
 		assertThatThrownBy(() -> authService.reissue(requestToken))
 			.isInstanceOf(LoginFailException.class)
 			.hasMessage("Refresh Token이 일치하지 않습니다.");
+	}
+
+	private Token givenReplacementToken(Long userId) {
+		Token token = new Token("new.access.token", "new.refresh.token");
+		given(jwtTokenProvider.createToken(userId)).willReturn(token);
+		return token;
 	}
 }
