@@ -4,12 +4,15 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -27,6 +30,7 @@ import com.coniv.mait.domain.user.service.dto.PolicyDto;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
 import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
+import com.coniv.mait.web.user.dto.PolicyCheckRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @WebMvcTest(controllers = PolicyController.class)
@@ -152,6 +156,45 @@ class PolicyControllerTest {
 			.andExpect(jsonPath("$.data[1].title").value("마케팅 수신 동의"));
 
 		verify(policyService, times(1)).findUnConfirmedPolicies(userId, timing);
+	}
+
+	@Test
+	@DisplayName("정책 동의 API - 명시적인 미동의 여부 전달")
+	void checkPolicies_Success() throws Exception {
+		// given
+		List<PolicyCheckRequest> checks = List.of(new PolicyCheckRequest(1L, false));
+		when(policyService.checkPolicies(USER_ID, checks)).thenReturn(LocalDateTime.of(2026, 12, 1, 11, 30));
+
+		// when & then
+		mockMvc.perform(post("/api/v1/policies/check")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+					{"policyChecks":[{"policyId":1,"isChecked":false}]}
+					"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.isSuccess").value(true))
+			.andExpect(jsonPath("$.data.message").exists());
+	}
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+		"null | 정책 확인 항목은 필수입니다.",
+		"{\"policyId\":1} | 동의 여부는 필수입니다.",
+		"{\"isChecked\":true} | 정책 ID는 필수입니다."
+	})
+	@DisplayName("정책 동의 API - 목록 항목 및 필수 필드 검증")
+	void checkPolicies_MalformedCheck_BadRequest(String malformedCheck, String reason) throws Exception {
+		// given
+		String request = """
+			{"policyChecks":[%s]}
+			""".formatted(malformedCheck);
+
+		// when & then
+		mockMvc.perform(post("/api/v1/policies/check").contentType(MediaType.APPLICATION_JSON).content(request))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.reasons[0]").value(reason));
+
+		verifyNoInteractions(policyService);
 	}
 }
 
