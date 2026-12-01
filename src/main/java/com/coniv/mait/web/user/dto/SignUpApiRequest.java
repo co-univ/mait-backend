@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.coniv.mait.web.validation.TrimmedSize;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
@@ -13,6 +14,6 @@ public record SignUpApiRequest(
 	String nickname,
 
 	@NotEmpty(message = "정책 목록은 필수입니다.")
-	List<PolicyCheckRequest> policyChecks
+	List<@NotNull(message = "정책 확인 항목은 필수입니다.") @Valid PolicyCheckRequest> policyChecks
 ) {
 }
