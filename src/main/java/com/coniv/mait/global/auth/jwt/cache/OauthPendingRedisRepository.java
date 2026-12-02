@@ -17,8 +17,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OauthPendingRedisRepository {
 
+	public static final long PENDING_EXPIRATION_SECONDS = 5 * 60;
+
 	private static final String KEY_PREFIX = "$oauth_pending:";
-	private static final long PENDING_EXPIRATION = 5 * 60;
 
 	private final RedisTemplate<String, String> redisTemplate;
 	private final ObjectMapper objectMapper;
@@ -30,7 +31,7 @@ public class OauthPendingRedisRepository {
 		} catch (JsonProcessingException e) {
 			throw new IllegalStateException("Failed to serialize pending signup payload", e);
 		}
-		redisTemplate.opsForValue().set(generateKey(key), json, PENDING_EXPIRATION, TimeUnit.SECONDS);
+		redisTemplate.opsForValue().set(generateKey(key), json, PENDING_EXPIRATION_SECONDS, TimeUnit.SECONDS);
 	}
 
 	public Optional<OauthPendingPayload> findByKey(String key) {
