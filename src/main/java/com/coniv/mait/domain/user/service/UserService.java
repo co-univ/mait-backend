@@ -11,6 +11,7 @@ import com.coniv.mait.domain.user.component.UserNickNameGenerator;
 import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.enums.LoginProvider;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
+import com.coniv.mait.domain.user.service.component.RetryOnNicknameCollision;
 import com.coniv.mait.domain.user.service.dto.UserDto;
 import com.coniv.mait.domain.user.util.RandomNicknameUtil;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
@@ -43,13 +44,20 @@ public class UserService {
 		return UserDto.from(user);
 	}
 
+	@RetryOnNicknameCollision
 	@Transactional
 	public UserDto updateUserNickname(final Long userId, final String newNickname) {
 		UserEntity user = userEntityRepository.findById(userId)
 			.orElseThrow(() -> new EntityNotFoundException("User not found with id: " + userId));
 
-		String code = userNickNameGenerator.generateNicknameCode(newNickname);
-		user.updateNickname(newNickname, code);
+		String normalizedNickname = newNickname.trim();
+		String existingCode = user.getNicknameCode();
+		if (normalizedNickname.equals(user.getNickname()) && existingCode != null && existingCode.matches("[0-9]{4}")) {
+			return UserDto.from(user);
+		}
+
+		String code = userNickNameGenerator.generateNicknameCode(normalizedNickname);
+		user.updateNickname(normalizedNickname, code);
 
 		return UserDto.from(user);
 	}
@@ -58,6 +66,7 @@ public class UserService {
 		return RandomNicknameUtil.generateRandomNickname();
 	}
 
+	@RetryOnNicknameCollision
 	@Transactional
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		String value = oauthPendingRedisRepository.findByKey(signupToken);
