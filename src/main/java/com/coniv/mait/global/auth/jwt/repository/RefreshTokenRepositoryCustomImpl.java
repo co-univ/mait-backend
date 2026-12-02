@@ -10,7 +10,7 @@ import com.coniv.mait.global.auth.jwt.RefreshToken;
 import lombok.RequiredArgsConstructor;
 
 @RequiredArgsConstructor
-class RefreshTokenRepositoryCustomImpl implements RefreshTokenRepositoryCustom {
+public class RefreshTokenRepositoryCustomImpl implements RefreshTokenRepositoryCustom {
 
 	private static final String KEY_PREFIX = RefreshToken.KEYSPACE + ":";
 
