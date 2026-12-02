@@ -6,7 +6,8 @@ import org.springframework.stereotype.Repository;
 import com.coniv.mait.global.auth.jwt.RefreshToken;
 
 @Repository
-public interface RefreshTokenRepository extends RefreshTokenWrite, CrudRepository<RefreshToken, Long> {
+public interface RefreshTokenRepository extends RefreshTokenWrite, RefreshTokenRepositoryCustom,
+	CrudRepository<RefreshToken, Long> {
 
 	@Override
 	<S extends RefreshToken> S save(S token);
