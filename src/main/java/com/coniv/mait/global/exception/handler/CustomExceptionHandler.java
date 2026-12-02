@@ -3,6 +3,7 @@ package com.coniv.mait.global.exception.handler;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -92,8 +93,8 @@ public class CustomExceptionHandler {
 			.body(ErrorResponse.of(CommonExceptionCode.JWT_EXPIRED, List.of(exception.getMessage())));
 	}
 
-	@ExceptionHandler(JwtException.class)
-	public ResponseEntity<ErrorResponse> handleJwtException(JwtException exception,
+	@ExceptionHandler({JwtException.class, BadCredentialsException.class})
+	public ResponseEntity<ErrorResponse> handleJwtException(RuntimeException exception,
 		HttpServletRequest request) {
 		log.info("JwtException 발생: {}, {}", exception.getMessage(), request.getRequestURI());
 		return ResponseEntity.status(CommonExceptionCode.JWT_AUTH_EXCEPTION.getStatus())
