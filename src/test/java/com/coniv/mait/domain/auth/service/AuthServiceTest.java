@@ -14,8 +14,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
-import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRotation;
-import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRotation.Result;
+import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
 import com.coniv.mait.global.exception.custom.LoginFailException;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,7 +27,7 @@ class AuthServiceTest {
 	private JwtTokenProvider jwtTokenProvider;
 
 	@Mock
-	private RefreshTokenRotation refreshTokenRotation;
+	private RefreshTokenRepository refreshTokenRepository;
 
 	@Mock
 	private BlackListRepository blackListRepository;
@@ -44,8 +43,8 @@ class AuthServiceTest {
 
 		given(jwtTokenProvider.getUserId(refreshToken)).willReturn(userId);
 		given(jwtTokenProvider.getExpirationMillis(newToken.refreshToken())).willReturn(expirationMillis);
-		given(refreshTokenRotation.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis))
-			.willReturn(Result.ROTATED);
+		given(refreshTokenRepository.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis))
+			.willReturn(true);
 
 		// when
 		Token result = authService.reissue(refreshToken);
@@ -68,43 +67,25 @@ class AuthServiceTest {
 			.isInstanceOf(BadCredentialsException.class)
 			.hasMessage("Refresh token is blacklisted");
 
-		then(refreshTokenRotation).shouldHaveNoInteractions();
+		then(refreshTokenRepository).shouldHaveNoInteractions();
 	}
 
 	@Test
-	@DisplayName("저장된 refresh token이 없으면 LoginFailException을 던진다")
-	void reissue_NoStoredToken_ThrowsException() {
+	@DisplayName("저장된 refresh token이 없거나 요청 token과 다르면 LoginFailException을 던진다")
+	void reissue_RotationRejected_ThrowsException() {
 		// given
 		String refreshToken = "valid.refresh.token";
 		Long userId = 1L;
 
 		Token newToken = givenReplacementToken(userId);
 		given(jwtTokenProvider.getUserId(refreshToken)).willReturn(userId);
-		given(refreshTokenRotation.rotate(eq(userId), eq(refreshToken), eq(newToken.refreshToken()), anyLong()))
-			.willReturn(Result.MISSING);
+		given(refreshTokenRepository.rotate(eq(userId), eq(refreshToken), eq(newToken.refreshToken()), anyLong()))
+			.willReturn(false);
 
 		// when & then
 		assertThatThrownBy(() -> authService.reissue(refreshToken))
 			.isInstanceOf(LoginFailException.class)
-			.hasMessage("저장된 Refresh Token이 없습니다.");
-	}
-
-	@Test
-	@DisplayName("저장된 refresh token과 요청 token이 다르면 LoginFailException을 던진다")
-	void reissue_TokenMismatch_ThrowsException() {
-		// given
-		String requestToken = "request.refresh.token";
-		Long userId = 1L;
-
-		Token newToken = givenReplacementToken(userId);
-		given(jwtTokenProvider.getUserId(requestToken)).willReturn(userId);
-		given(refreshTokenRotation.rotate(eq(userId), eq(requestToken), eq(newToken.refreshToken()), anyLong()))
-			.willReturn(Result.MISMATCH);
-
-		// when & then
-		assertThatThrownBy(() -> authService.reissue(requestToken))
-			.isInstanceOf(LoginFailException.class)
-			.hasMessage("Refresh Token이 일치하지 않습니다.");
+			.hasMessage("유효하지 않은 Refresh Token입니다.");
 	}
 
 	private Token givenReplacementToken(Long userId) {

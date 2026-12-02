@@ -126,7 +126,7 @@ class RefreshTokenRotationIntegrationTest {
 		assertThat(refreshTokenRepository.findById(userId)).get()
 			.extracting(RefreshToken::getRefreshToken).isEqualTo(issued.refreshToken());
 		assertThatThrownBy(() -> authService.reissue(legacyToken))
-			.isInstanceOf(LoginFailException.class).hasMessage("Refresh Token이 일치하지 않습니다.");
+			.isInstanceOf(LoginFailException.class).hasMessage("유효하지 않은 Refresh Token입니다.");
 	}
 
 	@Test
@@ -171,7 +171,7 @@ class RefreshTokenRotationIntegrationTest {
 		try {
 			return authService.reissue(token);
 		} catch (LoginFailException exception) {
-			assertThat(exception).hasMessage("Refresh Token이 일치하지 않습니다.");
+			assertThat(exception).hasMessage("유효하지 않은 Refresh Token입니다.");
 			return null;
 		}
 	}
@@ -183,7 +183,7 @@ class RefreshTokenRotationIntegrationTest {
 	}
 
 	private Long storedExpiration() {
-		return redisTemplate.execute(READ_EXPIRATION, List.of("jwtToken:" + userId));
+		return redisTemplate.execute(READ_EXPIRATION, List.of(RefreshToken.KEYSPACE + ":" + userId));
 	}
 
 }

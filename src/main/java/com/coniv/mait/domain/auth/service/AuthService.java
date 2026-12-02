@@ -12,7 +12,6 @@ import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthAccessCodeRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
-import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRotation;
 import com.coniv.mait.global.exception.custom.LoginFailException;
 
 import lombok.RequiredArgsConstructor;
@@ -31,7 +30,6 @@ public class AuthService {
 
 	private final BlackListRepository blackListRepository;
 	private final RefreshTokenRepository refreshTokenRepository;
-	private final RefreshTokenRotation refreshTokenRotation;
 
 	public Token login(final String email, final String password) {
 		UserEntity user = userEntityRepository.findByEmail(email)
@@ -74,10 +72,9 @@ public class AuthService {
 		Token newToken = jwtTokenProvider.createToken(userId);
 		long expirationMillis = jwtTokenProvider.getExpirationMillis(newToken.refreshToken());
 
-		return switch (refreshTokenRotation.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis)) {
-			case MISSING -> throw new LoginFailException("저장된 Refresh Token이 없습니다.");
-			case MISMATCH -> throw new LoginFailException("Refresh Token이 일치하지 않습니다.");
-			case ROTATED -> newToken;
-		};
+		if (!refreshTokenRepository.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis)) {
+			throw new LoginFailException("유효하지 않은 Refresh Token입니다.");
+		}
+		return newToken;
 	}
 }
