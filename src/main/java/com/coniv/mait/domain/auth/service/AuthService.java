@@ -69,20 +69,12 @@ public class AuthService {
 		jwtTokenProvider.validateRefreshToken(refreshToken);
 
 		Long userId = jwtTokenProvider.getUserId(refreshToken);
-
-		RefreshToken storedRefreshToken = refreshTokenRepository.findById(userId)
-			.orElseThrow(() -> new LoginFailException("저장된 Refresh Token이 없습니다."));
-
-		if (!storedRefreshToken.getRefreshToken().equals(refreshToken)) {
-			throw new LoginFailException("Refresh Token이 일치하지 않습니다.");
-		}
-
-		blackListRepository.save(BlackList.builder().id(refreshToken).build());
-
 		Token newToken = jwtTokenProvider.createToken(userId);
+		long expirationMillis = jwtTokenProvider.getExpirationMillis(newToken.refreshToken());
 
-		refreshTokenRepository.save(new RefreshToken(userId, newToken.refreshToken()));
-
+		if (!refreshTokenRepository.rotate(userId, refreshToken, newToken.refreshToken(), expirationMillis)) {
+			throw new LoginFailException("유효하지 않은 Refresh Token입니다.");
+		}
 		return newToken;
 	}
 }
