@@ -11,8 +11,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
-import com.coniv.mait.global.auth.jwt.JwtAuthenticationEntryPoint;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
+import com.coniv.mait.global.auth.jwt.constant.TokenConstants;
 import com.coniv.mait.global.auth.model.MaitUser;
 
 import io.jsonwebtoken.ExpiredJwtException;
@@ -57,7 +57,7 @@ public class JwtAuthorizationFilter extends OncePerRequestFilter {
 
 			setAuthentication(user);
 		} catch (ExpiredJwtException ex) {
-			request.setAttribute(JwtAuthenticationEntryPoint.EXPIRED_ACCESS_TOKEN_ATTRIBUTE, true);
+			request.setAttribute(TokenConstants.EXPIRED_ACCESS_TOKEN_ATTRIBUTE, true);
 			log.warn("[JWT 토큰 만료] {}", ex.getMessage());
 		} catch (Exception ex) {
 			log.warn("[JWT 토큰 인증 실패] {}", ex.getMessage(), ex);
