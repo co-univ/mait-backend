@@ -4,7 +4,6 @@ import static java.util.UUID.*;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.OptionalLong;
 
 import javax.crypto.SecretKey;
 
@@ -38,9 +37,10 @@ public class JwtTokenProvider {
 	Long refreshExpiration;
 
 	private final BlackListRepository blackListRepository;
+	private final JwtClaimsReader jwtClaimsReader;
 
 	public long getExpirationMillis(String token) {
-		return parseClaims(token).getExpiration().getTime();
+		return jwtClaimsReader.readExpirationMillis(token);
 	}
 
 	public Token createToken(final Long userId) {
@@ -90,10 +90,6 @@ public class JwtTokenProvider {
 		}
 	}
 
-	public OptionalLong getExpirationMillisIfValid(String token, Long userId, TokenType tokenType) {
-		return JwtClaimsReader.readOwnedExpirationMillis(token, secretKey, userId, tokenType);
-	}
-
 	public Long getUserId(String token) {
 		return parseClaims(token).get(USER_ID_CLAIM, Long.class);
 	}
@@ -103,6 +99,6 @@ public class JwtTokenProvider {
 	}
 
 	private Claims parseClaims(final String token) {
-		return SignedJwtClaims.parse(token, secretKey);
+		return jwtClaimsReader.parse(token);
 	}
 }

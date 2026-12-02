@@ -5,7 +5,6 @@ import org.springframework.stereotype.Service;
 
 import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
-import com.coniv.mait.global.auth.jwt.BlackList;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
@@ -40,7 +39,7 @@ public class AuthService {
 			throw new LoginFailException("비밀번호가 일치하지 않습니다.");
 		}
 		Token token = jwtTokenProvider.createToken(user.getId());
-		refreshTokenRepository.save(new RefreshToken(user.getId(), token.refreshToken()));
+		refreshTokenRepository.saveUntilExpiration(new RefreshToken(user.getId(), token.refreshToken()));
 		return token;
 	}
 
@@ -52,22 +51,16 @@ public class AuthService {
 		return accessToken;
 	}
 
-	private void blacklistIfValid(Long userId, String token, TokenType tokenType) {
-		if (jwtTokenProvider.getExpirationMillisIfValid(token, userId, tokenType).isPresent()) {
-			blackListRepository.save(BlackList.builder().id(token).build());
-		}
-	}
-
 	public void logout(final Long userId, final String accessToken, final String refreshToken) {
 		Long tokenUserId = jwtTokenProvider.getUserId(accessToken);
 		if (!userId.equals(tokenUserId)) {
 			throw new LoginFailException("토큰의 사용자 정보가 인증된 사용자와 일치하지 않습니다.");
 		}
 
-		blacklistIfValid(tokenUserId, accessToken, TokenType.ACCESS);
+		blackListRepository.revokeIfValid(tokenUserId, accessToken, TokenType.ACCESS);
 
 		refreshTokenRepository.deleteById(tokenUserId);
-		blacklistIfValid(tokenUserId, refreshToken, TokenType.REFRESH);
+		blackListRepository.revokeIfValid(tokenUserId, refreshToken, TokenType.REFRESH);
 	}
 
 	public Token reissue(final String refreshToken) {

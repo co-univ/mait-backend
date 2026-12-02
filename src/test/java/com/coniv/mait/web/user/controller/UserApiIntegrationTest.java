@@ -243,7 +243,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		assertThat(teamUserEntityRepository.count()).isEqualTo(membershipCount);
 		assertThat(userPolicyCheckHistoryRepository.count()).isEqualTo(policyHistoryCount);
 		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
-		Mockito.verify(refreshTokenRepository, Mockito.never()).save(Mockito.any(RefreshToken.class));
+		Mockito.verify(refreshTokenRepository, Mockito.never()).saveUntilExpiration(Mockito.any(RefreshToken.class));
 
 		Mockito.reset(policyService);
 		Token retried = userService.signup(signupFixture.token(), "신규닉네임", policyChecks);
@@ -259,7 +259,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		signupFixture = prepareSignup();
 		List<PolicyCheckRequest> policyChecks = signupFixture.policyChecks();
 		Mockito.doThrow(new RedisConnectionFailureException("리프레시 토큰 저장 실패 테스트"))
-			.when(refreshTokenRepository).save(Mockito.any(RefreshToken.class));
+			.when(refreshTokenRepository).saveUntilExpiration(Mockito.any(RefreshToken.class));
 
 		// when
 		var signup = post("/api/v1/users/sign-up")

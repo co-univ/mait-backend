@@ -68,7 +68,7 @@ public class UserService {
 	private Token issueSignupToken(Long userId) {
 		Token token = jwtTokenProvider.createToken(userId);
 		RefreshToken refreshToken = new RefreshToken(userId, token.refreshToken());
-		refreshTokenRepository.save(refreshToken);
+		refreshTokenRepository.saveUntilExpiration(refreshToken);
 		return token;
 	}
 

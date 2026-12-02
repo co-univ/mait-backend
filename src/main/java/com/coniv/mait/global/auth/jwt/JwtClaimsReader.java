@@ -24,8 +24,12 @@ public class JwtClaimsReader {
 		this.secretKey = secretKey;
 	}
 
+	Claims parse(String token) {
+		return SignedJwtClaims.parse(token, secretKey);
+	}
+
 	public long readExpirationMillis(String token) {
-		return expirationMillis(SignedJwtClaims.parse(token, secretKey));
+		return expirationMillis(parse(token));
 	}
 
 	public OptionalLong readExpirationMillisIfValid(String token) {
@@ -44,9 +48,9 @@ public class JwtClaimsReader {
 		}
 	}
 
-	static OptionalLong readOwnedExpirationMillis(String token, String secretKey, Long userId, TokenType tokenType) {
+	public OptionalLong readOwnedExpirationMillis(String token, Long userId, TokenType tokenType) {
 		try {
-			Claims claims = SignedJwtClaims.parse(token, secretKey);
+			Claims claims = parse(token);
 			if (tokenType.name().equals(claims.get(TOKEN_TYPE_CLAIM, String.class))
 				&& userId.equals(claims.get(USER_ID_CLAIM, Long.class))) {
 				return OptionalLong.of(expirationMillis(claims));

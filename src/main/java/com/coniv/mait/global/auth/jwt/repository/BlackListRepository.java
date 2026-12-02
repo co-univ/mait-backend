@@ -1,19 +1,15 @@
 package com.coniv.mait.global.auth.jwt.repository;
 
-import org.springframework.data.repository.CrudRepository;
-import org.springframework.stereotype.Repository;
+import java.util.Optional;
+
+import org.springframework.data.repository.Repository;
 
 import com.coniv.mait.global.auth.jwt.BlackList;
 
-@Repository
-public interface BlackListRepository extends BlackListStorage, CrudRepository<BlackList, String> {
+public interface BlackListRepository extends BlackListRepositoryCustom,
+	Repository<BlackList, String> {
 
-	@Override
-	boolean existsById(String id);
+	Optional<BlackList> findById(String id);
 
-	@Override
-	<S extends BlackList> S save(S entry);
-
-	@Override
-	<S extends BlackList> Iterable<S> saveAll(Iterable<S> entries);
+	void deleteById(String id);
 }

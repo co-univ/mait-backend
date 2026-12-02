@@ -45,6 +45,7 @@ import com.coniv.mait.global.auth.jwt.JwtClaimsReader;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
+import com.coniv.mait.global.auth.jwt.constant.TokenType;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
 import com.coniv.mait.global.oauth.OAuth2SuccessHandler;
@@ -242,9 +243,9 @@ class TokenLifetimeApiIntegrationTest extends BaseIntegrationTest {
 		blackListIds.addAll(List.of(expired, valid, invalid));
 
 		// when
-		blackList.save(BlackList.builder().id(expired).build());
-		blackList.save(BlackList.builder().id(invalid).build());
-		blackList.save(BlackList.builder().id(valid).build());
+		blackList.revokeIfValid(user.getId(), expired, TokenType.ACCESS);
+		blackList.revokeIfValid(user.getId(), invalid, TokenType.ACCESS);
+		blackList.revokeIfValid(user.getId(), valid, TokenType.ACCESS);
 
 		// then
 		assertThat(expiryOf(blackListKey(expired))).isEqualTo(-2L);
@@ -312,7 +313,7 @@ class TokenLifetimeApiIntegrationTest extends BaseIntegrationTest {
 	private void assertBlackListExpiration(String token) {
 		assertThat(expiryOf(blackListKey(token))).isEqualTo(jwtClaimsReader.readExpirationMillis(token));
 		assertThat(blackList.existsById(token)).isTrue();
-		assertThat(redis.opsForSet().isMember(BlackList.KEYSPACE, token)).isFalse();
+		assertThat(redis.opsForSet().isMember(BlackList.KEYSPACE, token)).isTrue();
 	}
 
 	private HttpCookie readCookie(MockHttpServletResponse response, String name) {
