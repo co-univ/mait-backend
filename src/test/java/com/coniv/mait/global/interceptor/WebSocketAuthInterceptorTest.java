@@ -18,6 +18,7 @@ import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
+import com.coniv.mait.global.auth.jwt.JwtClaimsReader;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
@@ -37,9 +38,9 @@ class WebSocketAuthInterceptorTest {
 
 	@BeforeEach
 	void setUp() {
-		jwtTokenProvider = new JwtTokenProvider(blackListRepository);
-		ReflectionTestUtils.setField(jwtTokenProvider, "secretKey",
-			"test-secret-key-for-testing-purposes-only-minimum-256-bits-required");
+		String secretKey = "test-secret-key-for-testing-purposes-only-minimum-256-bits-required";
+		jwtTokenProvider = new JwtTokenProvider(blackListRepository, new JwtClaimsReader(secretKey));
+		ReflectionTestUtils.setField(jwtTokenProvider, "secretKey", secretKey);
 		ReflectionTestUtils.setField(jwtTokenProvider, "accessExpiration", 3_600_000L);
 		ReflectionTestUtils.setField(jwtTokenProvider, "refreshExpiration", 604_800_000L);
 		webSocketAuthInterceptor = new WebSocketAuthInterceptor(jwtTokenProvider, userEntityRepository);
