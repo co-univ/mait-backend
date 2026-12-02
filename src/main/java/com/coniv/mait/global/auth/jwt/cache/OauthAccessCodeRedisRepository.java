@@ -24,14 +24,8 @@ public class OauthAccessCodeRedisRepository {
 		);
 	}
 
-	public String findByCode(String code) {
-		String accessToken = redisTemplate.opsForValue().get(generateKey(code));
-		deleteByCode(code);
-		return accessToken;
-	}
-
-	public void deleteByCode(String code) {
-		redisTemplate.delete(generateKey(code));
+	public String consumeByCode(String code) {
+		return redisTemplate.opsForValue().getAndDelete(generateKey(code));
 	}
 
 	private String generateKey(String code) {
