@@ -22,8 +22,7 @@ class NicknameAllocationRetryAspect {
 	private static final Pattern H2_NICKNAME_CODE_INDEX = Pattern.compile(
 		Pattern.quote(UserEntity.NICKNAME_CODE_CONSTRAINT) + "_INDEX_[0-9A-F]+", Pattern.CASE_INSENSITIVE);
 
-	@Around("execution(* com.coniv.mait.domain.user.service.UserService.signup(..)) || "
-		+ "execution(* com.coniv.mait.domain.user.service.UserService.updateUserNickname(..))")
+	@Around("@annotation(RetryOnNicknameCollision)")
 	Object retryAllocation(ProceedingJoinPoint invocation) throws Throwable {
 		// An existing transaction's owner controls its rollback and retry.
 		if (TransactionSynchronizationManager.isActualTransactionActive()) {

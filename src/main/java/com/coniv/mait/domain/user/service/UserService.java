@@ -11,6 +11,7 @@ import com.coniv.mait.domain.user.component.UserNickNameGenerator;
 import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.enums.LoginProvider;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
+import com.coniv.mait.domain.user.service.component.RetryOnNicknameCollision;
 import com.coniv.mait.domain.user.service.dto.UserDto;
 import com.coniv.mait.domain.user.util.RandomNicknameUtil;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
@@ -43,6 +44,7 @@ public class UserService {
 		return UserDto.from(user);
 	}
 
+	@RetryOnNicknameCollision
 	@Transactional
 	public UserDto updateUserNickname(final Long userId, final String newNickname) {
 		UserEntity user = userEntityRepository.findById(userId)
@@ -64,6 +66,7 @@ public class UserService {
 		return RandomNicknameUtil.generateRandomNickname();
 	}
 
+	@RetryOnNicknameCollision
 	@Transactional
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		String value = oauthPendingRedisRepository.findByKey(signupToken);
