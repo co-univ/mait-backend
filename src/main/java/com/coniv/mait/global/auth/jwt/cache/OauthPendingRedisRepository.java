@@ -11,13 +11,14 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OauthPendingRedisRepository {
 
+	public static final long PENDING_EXPIRATION_SECONDS = 5 * 60;
+
 	private static final String KEY_PREFIX = "$oauth_pending:";
-	private static final long PENDING_EXPIRATION = 5 * 60;
 
 	private final RedisTemplate<String, String> redisTemplate;
 
 	public void save(String key, String json) {
-		redisTemplate.opsForValue().set(generateKey(key), json, PENDING_EXPIRATION, TimeUnit.SECONDS);
+		redisTemplate.opsForValue().set(generateKey(key), json, PENDING_EXPIRATION_SECONDS, TimeUnit.SECONDS);
 	}
 
 	public String findByKey(String key) {

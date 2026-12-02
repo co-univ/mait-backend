@@ -2,6 +2,7 @@ package com.coniv.mait.global.auth.jwt;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
+import java.util.OptionalLong;
 
 import javax.crypto.SecretKey;
 
@@ -22,8 +23,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class JwtTokenProvider {
 
-	private static final String USER_ID_CLAIM = "id";
-	private static final String TOKEN_TYPE_CLAIM = "type";
+	static final String USER_ID_CLAIM = "id";
+	static final String TOKEN_TYPE_CLAIM = "type";
 
 	@Value("${jwt.secretKey}")
 	String secretKey;
@@ -82,6 +83,10 @@ public class JwtTokenProvider {
 		}
 	}
 
+	public OptionalLong getExpirationMillisIfValid(String token, Long userId, TokenType tokenType) {
+		return JwtClaimsReader.readOwnedExpirationMillis(token, secretKey, userId, tokenType);
+	}
+
 	public Long getUserId(String token) {
 		return parseClaims(token).get(USER_ID_CLAIM, Long.class);
 	}
@@ -91,10 +96,6 @@ public class JwtTokenProvider {
 	}
 
 	private Claims parseClaims(final String token) {
-		return Jwts.parserBuilder()
-			.setSigningKey(Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8)))
-			.build()
-			.parseClaimsJws(token)
-			.getBody();
+		return SignedJwtClaims.parse(token, secretKey);
 	}
 }
