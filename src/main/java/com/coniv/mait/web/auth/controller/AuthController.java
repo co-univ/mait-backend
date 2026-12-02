@@ -71,7 +71,7 @@ public class AuthController {
 	@Operation(summary = "토큰 재발급 API", description = "토큰 재발급 API")
 	@PostMapping("/reissue")
 	public ResponseEntity<ApiResponse<Void>> reissue(
-		@Parameter(hidden = true) @CookieValue(name = REFRESH_TOKEN) String refreshToken) {
+		@Parameter(hidden = true) @CookieValue(name = REFRESH_TOKEN, required = false) String refreshToken) {
 
 		Token newToken = authService.reissue(refreshToken);
 
