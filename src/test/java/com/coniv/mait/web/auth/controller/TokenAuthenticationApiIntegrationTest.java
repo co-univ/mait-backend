@@ -184,7 +184,7 @@ public class TokenAuthenticationApiIntegrationTest extends BaseIntegrationTest {
 		// when & then
 		mockMvc.perform(post("/api/v1/auth/reissue").cookie(new Cookie(TokenConstants.REFRESH_TOKEN, token)))
 			.andExpect(status().isUnauthorized())
-			.andExpect(jsonPath("$.code").value("A-003"))
+			.andExpect(jsonPath("$.code").value("A-002"))
 			.andExpect(header().doesNotExist(HttpHeaders.AUTHORIZATION))
 			.andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
 	}

@@ -97,7 +97,13 @@ public class JwtTokenProvider {
 		if (refreshToken == null) {
 			throw new BadCredentialsException("Refresh token is null");
 		}
-		if (!TokenType.REFRESH.name().equals(parseClaims(refreshToken).get(TOKEN_TYPE_CLAIM))) {
+		Claims claims;
+		try {
+			claims = parseClaims(refreshToken);
+		} catch (ExpiredJwtException exception) {
+			throw new BadCredentialsException("Refresh token is expired", exception);
+		}
+		if (!TokenType.REFRESH.name().equals(claims.get(TOKEN_TYPE_CLAIM))) {
 			throw new BadCredentialsException("Type is not refresh token");
 		}
 		if (blackListRepository.existsById(refreshToken)) {
