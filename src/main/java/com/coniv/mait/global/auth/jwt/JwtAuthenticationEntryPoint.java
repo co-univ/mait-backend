@@ -12,7 +12,6 @@ import com.coniv.mait.global.exception.CommonExceptionCode;
 import com.coniv.mait.global.response.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import io.jsonwebtoken.ExpiredJwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
+	public static final String EXPIRED_ACCESS_TOKEN_ATTRIBUTE =
+		JwtAuthenticationEntryPoint.class.getName() + ".expiredAccessToken";
+
 	private final ObjectMapper objectMapper;
 
 	@Override
@@ -31,7 +33,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
 		log.info("Unauthorized error: {}", authException.getMessage());
 		CommonExceptionCode exceptionCode = CommonExceptionCode.JWT_AUTH_EXCEPTION;
-		if (authException.getCause() instanceof ExpiredJwtException) {
+		if (Boolean.TRUE.equals(request.getAttribute(EXPIRED_ACCESS_TOKEN_ATTRIBUTE))) {
 			exceptionCode = CommonExceptionCode.JWT_EXPIRED;
 		}
 		response.setStatus(exceptionCode.getStatus().value());

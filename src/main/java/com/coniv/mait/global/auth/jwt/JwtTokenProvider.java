@@ -13,6 +13,7 @@ import com.coniv.mait.global.auth.jwt.constant.TokenType;
 import com.coniv.mait.global.auth.jwt.repository.BlackListRepository;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
@@ -58,23 +59,38 @@ public class JwtTokenProvider {
 			.compact();
 	}
 
-	public void validateAccessToken(final String accessToken) {
+	public Long validateAccessToken(final String accessToken) {
 		if (accessToken == null) {
 			throw new BadCredentialsException("Access token is null");
 		}
-		if (!TokenType.ACCESS.name().equals(getTokenType(accessToken))) {
+
+		Claims claims;
+		try {
+			claims = parseClaims(accessToken);
+		} catch (ExpiredJwtException exception) {
+			// Signature verification has already succeeded. Check the remaining access token requirements.
+			validateAccessTokenClaims(accessToken, exception.getClaims());
+			throw exception;
+		}
+		return validateAccessTokenClaims(accessToken, claims);
+	}
+
+	private Long validateAccessTokenClaims(String token, Claims claims) {
+		if (!TokenType.ACCESS.name().equals(claims.get(TOKEN_TYPE_CLAIM))) {
 			throw new BadCredentialsException("Type is not access token");
 		}
-		if (blackListRepository.existsById(accessToken)) {
+		Long userId = requireUserId(claims);
+		if (blackListRepository.existsById(token)) {
 			throw new BadCredentialsException("Token is blacklisted");
 		}
+		return userId;
 	}
 
 	public void validateRefreshToken(final String refreshToken) {
 		if (refreshToken == null) {
 			throw new BadCredentialsException("Refresh token is null");
 		}
-		if (!TokenType.REFRESH.name().equals(getTokenType(refreshToken))) {
+		if (!TokenType.REFRESH.name().equals(parseClaims(refreshToken).get(TOKEN_TYPE_CLAIM))) {
 			throw new BadCredentialsException("Type is not refresh token");
 		}
 		if (blackListRepository.existsById(refreshToken)) {
@@ -83,18 +99,18 @@ public class JwtTokenProvider {
 	}
 
 	public Long getUserId(String token) {
-		return parseClaims(token).get(USER_ID_CLAIM, Long.class);
+		return requireUserId(parseClaims(token));
 	}
 
-	private String getTokenType(final String token) {
-		return parseClaims(token).get(TOKEN_TYPE_CLAIM, String.class);
+	private Long requireUserId(Claims claims) {
+		Long userId = claims.get(USER_ID_CLAIM, Long.class);
+		if (userId == null) {
+			throw new BadCredentialsException("Token does not contain a user ID");
+		}
+		return userId;
 	}
 
 	private Claims parseClaims(final String token) {
-		return Jwts.parserBuilder()
-			.setSigningKey(Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8)))
-			.build()
-			.parseClaimsJws(token)
-			.getBody();
+		return SignedJwtClaims.parse(token, secretKey);
 	}
 }
