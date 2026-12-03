@@ -43,7 +43,7 @@ class SignupUserWriterTest {
 
 	@Test
 	@DisplayName("조회된 기존 계정의 소셜 식별자가 정확히 일치하지 않으면 가입 충돌로 거절한다")
-	void createOrFind_IdentityMismatch_ThrowsConflict() {
+	void create_IdentityMismatch_ThrowsConflict() {
 		// given
 		OauthPendingPayload payload = OauthPendingPayload.builder()
 			.provider("google").providerId("google_ABC").email("new@example.com").name("신규").build();
@@ -51,7 +51,7 @@ class SignupUserWriterTest {
 		given(userEntityRepository.findByProviderId("google_ABC")).willReturn(Optional.of(existing));
 
 		// when & then
-		assertThatThrownBy(() -> signupUserWriter.createOrFind(payload, "닉네임", List.of()))
+		assertThatThrownBy(() -> signupUserWriter.create(payload, "닉네임", List.of()))
 			.isInstanceOf(SignupException.class)
 			.extracting(exception -> ((SignupException)exception).getExceptionCode())
 			.isEqualTo(SignupExceptionCode.IDENTITY_CONFLICT);

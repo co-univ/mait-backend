@@ -10,7 +10,11 @@ public class SignupException extends RuntimeException {
 	private final ExceptionCode exceptionCode;
 
 	public SignupException(ExceptionCode exceptionCode) {
-		super(exceptionCode.getMessage());
+		this(exceptionCode, null);
+	}
+
+	public SignupException(ExceptionCode exceptionCode, Throwable cause) {
+		super(exceptionCode.getMessage(), cause);
 		this.exceptionCode = exceptionCode;
 	}
 }

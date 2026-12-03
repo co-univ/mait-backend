@@ -29,7 +29,7 @@ public class SignupUserWriter {
 	private final PolicyService policyService;
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
-	public Long createOrFind(OauthPendingPayload payload, String nickname, List<PolicyCheckRequest> policyChecks) {
+	public Long create(OauthPendingPayload payload, String nickname, List<PolicyCheckRequest> policyChecks) {
 		LoginProvider provider = LoginProvider.findByProvider(payload.getProvider());
 		String providerId = payload.getProviderId();
 		UserEntity existingUser = userEntityRepository.findByProviderId(providerId).orElse(null);
@@ -37,7 +37,7 @@ public class SignupUserWriter {
 			if (existingUser.getLoginProvider() != provider || !providerId.equals(existingUser.getProviderId())) {
 				throw new SignupException(SignupExceptionCode.IDENTITY_CONFLICT);
 			}
-			return existingUser.getId();
+			throw new SignupException(SignupExceptionCode.ALREADY_REGISTERED);
 		}
 
 		UserEntity user = UserEntity.socialLoginUser(payload.getEmail(), payload.getName(), providerId, provider);

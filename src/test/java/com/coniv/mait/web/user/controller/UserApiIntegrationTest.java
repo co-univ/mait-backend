@@ -253,7 +253,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 	@Test
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	@DisplayName("가입 커밋 후 Redis 저장 실패를 재시도해도 가입 DB 데이터가 중복 생성되지 않는다")
-	void signup_RefreshSaveFailure_ReusesCommittedSignup() throws Exception {
+	void signup_RefreshSaveFailure_RequiresLogin() throws Exception {
 		// given
 		signupFixture = prepareSignup();
 		List<PolicyCheckRequest> policyChecks = signupFixture.policyChecks();
@@ -261,8 +261,14 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 			.when(refreshTokenRepository).save(Mockito.any(RefreshToken.class));
 
 		// when
-		assertThatThrownBy(() -> userService.signup(signupFixture.token(), "신규닉네임", policyChecks))
-			.isInstanceOf(RedisConnectionFailureException.class);
+		var signup = post("/api/v1/users/sign-up")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(objectMapper.writeValueAsString(new SignUpApiRequest("신규닉네임", policyChecks)))
+			.cookie(new Cookie("OAUTH_SIGNUP_KEY", signupFixture.token()))
+			.with(csrf());
+		mockMvc.perform(signup)
+			.andExpect(status().isServiceUnavailable())
+			.andExpect(jsonPath("$.code").value("SU-003"));
 
 		// then
 		UserEntity committedUser = assertSignupSaved("신규닉네임");
@@ -270,9 +276,11 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
 
 		Mockito.reset(refreshTokenRepository);
-		Token retried = userService.signup(signupFixture.token(), "다른닉네임", policyChecks);
+		mockMvc.perform(signup)
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("SU-002"));
 		assertThat(assertSignupSaved("신규닉네임").getId()).isEqualTo(committedUser.getId());
-		assertIssuedTokens(retried, committedUser.getId());
+		Mockito.verify(refreshTokenRepository, Mockito.never()).save(Mockito.any(RefreshToken.class));
 	}
 
 	private SignupFixture prepareSignup() throws Exception {

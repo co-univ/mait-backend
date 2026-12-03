@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import com.coniv.mait.domain.auth.dto.OauthPendingPayload;
 import com.coniv.mait.domain.user.component.UserNickNameGenerator;
 import com.coniv.mait.domain.user.entity.UserEntity;
+import com.coniv.mait.domain.user.exception.SignupException;
+import com.coniv.mait.domain.user.exception.SignupExceptionCode;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
 import com.coniv.mait.domain.user.service.component.SignupUserWriter;
 import com.coniv.mait.domain.user.service.dto.UserDto;
@@ -59,10 +61,14 @@ public class UserService {
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		OauthPendingPayload payload = oauthPendingRedisRepository.findByKey(signupToken)
 			.orElseThrow(() -> new EntityNotFoundException("Signup token not found or expired"));
-		Long userId = signupUserWriter.createOrFind(payload, nickname, policyChecks);
-		Token token = issueSignupToken(userId);
-		oauthPendingRedisRepository.deleteByKey(signupToken);
-		return token;
+		Long userId = signupUserWriter.create(payload, nickname, policyChecks);
+		try {
+			Token token = issueSignupToken(userId);
+			oauthPendingRedisRepository.deleteByKey(signupToken);
+			return token;
+		} catch (RuntimeException exception) {
+			throw new SignupException(SignupExceptionCode.AUTO_LOGIN_FAILED, exception);
+		}
 	}
 
 	private Token issueSignupToken(Long userId) {
