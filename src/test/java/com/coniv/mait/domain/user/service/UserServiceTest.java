@@ -11,21 +11,22 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.coniv.mait.domain.auth.dto.OauthPendingPayload;
-import com.coniv.mait.domain.team.service.TeamService;
 import com.coniv.mait.domain.user.component.UserNickNameGenerator;
 import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
+import com.coniv.mait.domain.user.service.component.SignupUserWriter;
 import com.coniv.mait.domain.user.service.dto.UserDto;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
+import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -39,22 +40,16 @@ class UserServiceTest {
 	private UserNickNameGenerator userNickNameGenerator;
 
 	@Mock
-	private PolicyService policyService;
+	private SignupUserWriter signupUserWriter;
 
 	@Mock
 	private OauthPendingRedisRepository oauthPendingRedisRepository;
-
-	@Mock
-	private ObjectMapper objectMapper;
 
 	@Mock
 	private JwtTokenProvider jwtTokenProvider;
 
 	@Mock
 	private RefreshTokenRepository refreshTokenRepository;
-
-	@Mock
-	private TeamService teamService;
 
 	@InjectMocks
 	private UserService userService;
@@ -120,14 +115,11 @@ class UserServiceTest {
 	}
 
 	@Test
-	@DisplayName("회원가입 성공 - 저장된 유저로 개인 워크스페이스가 생성되고 토큰이 발급된다")
-	void signup_Success_CreatesPersonalWorkspace() throws Exception {
+	@DisplayName("회원가입 성공 - 가입 완료와 리프레시 토큰 저장 후 가입 토큰을 소비한다")
+	void signup_Success_SavesRefreshBeforeConsumingPendingToken() throws Exception {
 		// given
 		String signupToken = "signup-token";
 		String nickname = "신규유저";
-		String nicknameCode = "0001";
-		String pendingJson = "{\"provider\":\"google\",\"providerId\":\"pid\","
-			+ "\"email\":\"new@example.com\",\"name\":\"홍길동\"}";
 
 		OauthPendingPayload payload = OauthPendingPayload.builder()
 			.provider("google")
@@ -136,16 +128,12 @@ class UserServiceTest {
 			.name("홍길동")
 			.build();
 
-		UserEntity savedUser = mock(UserEntity.class);
-		when(savedUser.getId()).thenReturn(10L);
-
+		Long userId = 10L;
 		Token expectedToken = new Token("access", "refresh");
 
-		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(pendingJson);
-		when(objectMapper.readValue(pendingJson, OauthPendingPayload.class)).thenReturn(payload);
-		when(userNickNameGenerator.generateNicknameCode(nickname)).thenReturn(nicknameCode);
-		when(userEntityRepository.save(any(UserEntity.class))).thenReturn(savedUser);
-		when(jwtTokenProvider.createToken(10L)).thenReturn(expectedToken);
+		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(Optional.of(payload));
+		when(signupUserWriter.createOrFind(payload, nickname, List.of())).thenReturn(userId);
+		when(jwtTokenProvider.createToken(userId)).thenReturn(expectedToken);
 
 		// when
 		Token result = userService.signup(signupToken, nickname, List.of());
@@ -153,13 +141,15 @@ class UserServiceTest {
 		// then
 		assertThat(result).isEqualTo(expectedToken);
 
-		ArgumentCaptor<UserEntity> workspaceOwnerCaptor = ArgumentCaptor.forClass(UserEntity.class);
-		verify(teamService).createPersonalWorkspace(workspaceOwnerCaptor.capture());
-		assertThat(workspaceOwnerCaptor.getValue()).isSameAs(savedUser);
-
-		verify(policyService).checkPolicies(eq(10L), anyList());
-		verify(oauthPendingRedisRepository).deleteByKey(signupToken);
-		verify(refreshTokenRepository).save(any());
+		InOrder tokenOrder = inOrder(signupUserWriter, jwtTokenProvider, refreshTokenRepository,
+			oauthPendingRedisRepository);
+		ArgumentCaptor<RefreshToken> refreshTokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
+		tokenOrder.verify(signupUserWriter).createOrFind(payload, nickname, List.of());
+		tokenOrder.verify(jwtTokenProvider).createToken(userId);
+		tokenOrder.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
+		tokenOrder.verify(oauthPendingRedisRepository).deleteByKey(signupToken);
+		assertThat(refreshTokenCaptor.getValue().getId()).isEqualTo(userId);
+		assertThat(refreshTokenCaptor.getValue().getRefreshToken()).isEqualTo(expectedToken.refreshToken());
 	}
 
 	@Test
@@ -167,14 +157,15 @@ class UserServiceTest {
 	void signup_Failure_SignupTokenNotFound() {
 		// given
 		String signupToken = "expired-token";
-		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(null);
+		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(Optional.empty());
 
 		// when & then
 		assertThatThrownBy(() -> userService.signup(signupToken, "닉네임", List.of()))
 			.isInstanceOf(EntityNotFoundException.class)
 			.hasMessageContaining("Signup token not found or expired");
 
-		verify(userEntityRepository, never()).save(any());
-		verify(teamService, never()).createPersonalWorkspace(any());
+		verifyNoInteractions(signupUserWriter, jwtTokenProvider, refreshTokenRepository);
+		verify(oauthPendingRedisRepository, never()).deleteByKey(any());
 	}
+
 }
