@@ -20,7 +20,7 @@ public final class HashUtil {
 		try {
 			return HexFormat.of().formatHex(MessageDigest.getInstance(SHA_256).digest(value));
 		} catch (NoSuchAlgorithmException exception) {
-			// 모든 JVM은 SHA-256을 지원해야 하므로 도달하지 않는다.
+			// Java SE 스펙상 모든 JVM이 SHA-256을 지원해야 하므로, 보안 provider 설정이 잘못된 경우가 아니면 발생하지 않는다.
 			throw new IllegalStateException("SHA-256 is unavailable", exception);
 		}
 	}

@@ -18,6 +18,7 @@ import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
 import com.coniv.mait.global.lock.DistributedLock;
+import com.coniv.mait.global.util.HashUtil;
 import com.coniv.mait.web.user.dto.PolicyCheckRequest;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,7 +62,7 @@ public class UserService {
 	@DistributedLock(key = "'oauth-signup:' + T(com.coniv.mait.global.util.HashUtil).sha256Hex(#signupToken)")
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		OauthPendingPayload payload = readPendingSignup(signupToken);
-		Long userId = signupUserWriter.createOrFind(payload, nickname, policyChecks);
+		Long userId = signupUserWriter.createOrFind(HashUtil.sha256Hex(signupToken), payload, nickname, policyChecks);
 		Token token = issueSignupToken(userId);
 		oauthPendingRedisRepository.deleteByKey(signupToken);
 		return token;
