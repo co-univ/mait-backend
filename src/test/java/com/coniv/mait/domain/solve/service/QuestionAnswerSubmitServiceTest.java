@@ -28,7 +28,6 @@ import com.coniv.mait.domain.solve.repository.AnswerSubmitRecordEntityRepository
 import com.coniv.mait.domain.solve.service.component.AnswerGrader;
 import com.coniv.mait.domain.solve.service.component.QuestionSetParticipantManager;
 import com.coniv.mait.domain.solve.service.component.ScorerGenerator;
-import com.coniv.mait.domain.solve.service.component.ScorerProcessor;
 import com.coniv.mait.domain.solve.service.component.SubmitTimingProcessor;
 import com.coniv.mait.domain.solve.service.dto.AnswerSubmitRecordDto;
 import com.coniv.mait.domain.solve.service.dto.MultipleQuestionSubmitAnswer;
@@ -63,9 +62,6 @@ class QuestionAnswerSubmitServiceTest {
 
 	@Mock
 	private SubmitTimingProcessor submitTimingProcessor;
-
-	@Mock
-	private ScorerProcessor scorerProcessor;
 
 	@Mock
 	private ScorerGenerator scorerGenerator;
@@ -113,7 +109,6 @@ class QuestionAnswerSubmitServiceTest {
 			when(answerSubmitRecordEntityRepository.existsByUserIdAndQuestionIdAndIsCorrectTrue(userId, questionId))
 				.thenReturn(false);
 			when(answerGrader.gradeAnswer(mockQuestion, submitAnswer)).thenReturn(true);
-			when(scorerProcessor.getScorer(questionId, userId, submitOrder)).thenReturn(userId);
 			when(objectMapper.writeValueAsString(submitAnswer)).thenReturn("{\"submitAnswers\":[1]}");
 			when(answerSubmitRecordEntityRepository.save(any(AnswerSubmitRecordEntity.class)))
 				.thenAnswer(invocation -> {
