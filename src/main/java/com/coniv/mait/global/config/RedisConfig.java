@@ -11,7 +11,6 @@ import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-import com.coniv.mait.domain.solve.service.component.ScorerLuaScript;
 import com.coniv.mait.domain.solve.service.component.SubmitTimingLuaScript;
 import com.coniv.mait.domain.solve.service.dto.SubmitTimingDto;
 
@@ -50,14 +49,6 @@ public class RedisConfig {
 		StringRedisTemplate stringRedisTemplate = new StringRedisTemplate();
 		stringRedisTemplate.setConnectionFactory(redisConnectionFactory());
 		return stringRedisTemplate;
-	}
-
-	@Bean
-	public DefaultRedisScript<String> winnerLuaScript() {
-		DefaultRedisScript<String> script = new DefaultRedisScript<>();
-		script.setScriptText(ScorerLuaScript.SCORER_CHECK_LUA_SCRIPT);
-		script.setResultType(String.class);
-		return script;
 	}
 
 	@Bean

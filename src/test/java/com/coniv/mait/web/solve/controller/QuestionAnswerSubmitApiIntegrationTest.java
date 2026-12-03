@@ -1,5 +1,6 @@
 package com.coniv.mait.web.solve.controller;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -175,6 +176,9 @@ public class QuestionAnswerSubmitApiIntegrationTest extends BaseIntegrationTest 
 				jsonPath("$.data.questionId").value(multipleQuestion.getId()),
 				jsonPath("$.data.isCorrect").value(true)
 			);
+
+		assertThat(questionScorerEntityRepository.findByQuestionId(multipleQuestion.getId()))
+			.hasValueSatisfying(scorer -> assertThat(scorer.getUserId()).isEqualTo(user.getId()));
 	}
 
 	@Test

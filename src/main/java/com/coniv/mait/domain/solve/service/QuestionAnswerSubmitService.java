@@ -19,7 +19,6 @@ import com.coniv.mait.domain.solve.repository.AnswerSubmitRecordEntityRepository
 import com.coniv.mait.domain.solve.service.component.AnswerGrader;
 import com.coniv.mait.domain.solve.service.component.QuestionSetParticipantManager;
 import com.coniv.mait.domain.solve.service.component.ScorerGenerator;
-import com.coniv.mait.domain.solve.service.component.ScorerProcessor;
 import com.coniv.mait.domain.solve.service.component.SubmitTimingProcessor;
 import com.coniv.mait.domain.solve.service.dto.AnswerSubmitDto;
 import com.coniv.mait.domain.solve.service.dto.AnswerSubmitRecordDto;
@@ -49,8 +48,6 @@ public class QuestionAnswerSubmitService {
 	private final AnswerGrader answerGrader;
 
 	private final SubmitTimingProcessor submitTimingProcessor;
-
-	private final ScorerProcessor scorerProcessor;
 
 	private final ScorerGenerator scorerGenerator;
 
@@ -89,7 +86,7 @@ public class QuestionAnswerSubmitService {
 
 		final boolean isCorrect = answerGrader.gradeAnswer(question, submitAnswer);
 
-		if (isCorrect && user.getId().equals(scorerProcessor.getScorer(questionId, user.getId(), submitOrder))) {
+		if (isCorrect) {
 			scorerGenerator.updateScorer(questionId, user.getId(), submitOrder);
 		}
 
