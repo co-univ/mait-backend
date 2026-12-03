@@ -88,7 +88,7 @@ public class UserService {
 
 		Token token = jwtTokenProvider.createToken(saved.getId());
 		RefreshToken refreshToken = new RefreshToken(saved.getId(), token.refreshToken());
-		refreshTokenRepository.save(refreshToken);
+		refreshTokenRepository.saveUntilExpiration(refreshToken);
 		return token;
 	}
 

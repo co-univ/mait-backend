@@ -75,7 +75,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 			oauthAccessCodeRedisRepository.save(code, accessToken);
 
 			RefreshToken refreshToken = new RefreshToken(user.getId(), token.refreshToken());
-			refreshTokenRepository.save(refreshToken);
+			refreshTokenRepository.saveUntilExpiration(refreshToken);
 
 			response.addHeader("Set-Cookie",
 				cookieFactory.createRefreshResponseCookie(token.refreshToken()).toString());

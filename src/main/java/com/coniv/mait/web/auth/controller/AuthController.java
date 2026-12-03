@@ -57,7 +57,7 @@ public class AuthController {
 	public ResponseEntity<ApiResponse<Void>> logout(
 		@AuthenticationPrincipal MaitUser user,
 		@Parameter(hidden = true) @RequestHeader(value = AUTH_HEADER) String authorizationHeader,
-		@Parameter(hidden = true) @CookieValue(name = REFRESH_TOKEN) String refreshToken) {
+		@Parameter(hidden = true) @CookieValue(name = REFRESH_TOKEN, required = false) String refreshToken) {
 
 		String accessToken = authorizationHeader.substring(BEARER_TOKEN.length()).trim();
 		authService.logout(user.id(), accessToken, refreshToken);

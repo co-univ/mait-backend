@@ -1,22 +1,19 @@
 package com.coniv.mait.global.auth.jwt;
 
-import java.util.concurrent.TimeUnit;
-
+import org.springframework.data.annotation.Id;
 import org.springframework.data.redis.core.RedisHash;
-import org.springframework.data.redis.core.TimeToLive;
 
 import lombok.Builder;
 import lombok.Getter;
 
 @Getter
 @Builder
-@RedisHash(value = "blackList")
+@RedisHash(BlackList.KEYSPACE)
 public class BlackList {
 
-	private String id;
+	public static final String KEYSPACE = "blackList";
 
-	@TimeToLive(unit = TimeUnit.DAYS)
-	@Builder.Default
-	private Long ttl = 14L;
+	@Id
+	private String id;
 }
 

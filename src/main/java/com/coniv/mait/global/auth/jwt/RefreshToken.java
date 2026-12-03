@@ -10,7 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
-@RedisHash(value = RefreshToken.KEYSPACE, timeToLive = 60 * 60 * 24 * 7)
+@RedisHash(RefreshToken.KEYSPACE)
 public class RefreshToken {
 
 	public static final String KEYSPACE = "jwtToken";

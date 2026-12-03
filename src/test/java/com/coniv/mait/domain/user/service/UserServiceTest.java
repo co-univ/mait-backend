@@ -159,7 +159,7 @@ class UserServiceTest {
 
 		verify(policyService).checkPolicies(eq(10L), anyList());
 		verify(oauthPendingRedisRepository).deleteByKey(signupToken);
-		verify(refreshTokenRepository).save(any());
+		verify(refreshTokenRepository).saveUntilExpiration(any());
 	}
 
 	@Test

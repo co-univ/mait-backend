@@ -10,7 +10,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -28,7 +27,6 @@ class JwtTokenProviderTest {
 
 	private static final String SECRET_KEY = "test-secret-key-for-testing-purposes-only-minimum-256-bits-required";
 
-	@InjectMocks
 	private JwtTokenProvider jwtTokenProvider;
 
 	@Mock
@@ -36,6 +34,7 @@ class JwtTokenProviderTest {
 
 	@BeforeEach
 	void setUp() {
+		jwtTokenProvider = new JwtTokenProvider(blackListRepository, new JwtClaimsReader(SECRET_KEY));
 		ReflectionTestUtils.setField(jwtTokenProvider, "secretKey", SECRET_KEY);
 		ReflectionTestUtils.setField(jwtTokenProvider, "accessExpiration", 3_600_000L);
 		ReflectionTestUtils.setField(jwtTokenProvider, "refreshExpiration", 604_800_000L);
