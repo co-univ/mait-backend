@@ -48,13 +48,13 @@ import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
+import com.coniv.mait.global.exception.custom.IdempotencyException;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
 import com.coniv.mait.login.WithCustomUser;
 import com.coniv.mait.web.integration.BaseIntegrationTest;
 import com.coniv.mait.web.user.dto.PolicyCheckRequest;
 import com.coniv.mait.web.user.dto.SignUpApiRequest;
 import com.coniv.mait.web.user.dto.UpdateNicknameRequest;
-import com.coniv.mait.global.exception.custom.IdempotencyException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.FilterChain;

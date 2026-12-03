@@ -124,6 +124,7 @@ class UserServiceTest {
 	void signup_Success_SavesRefreshBeforeConsumingPendingToken() throws Exception {
 		// given
 		String signupToken = "signup-token";
+		String requestHash = HashUtil.sha256Hex(signupToken);
 		String nickname = "신규유저";
 		String pendingJson = "{\"provider\":\"google\",\"providerId\":\"pid\","
 			+ "\"email\":\"new@example.com\",\"name\":\"홍길동\"}";
@@ -140,7 +141,7 @@ class UserServiceTest {
 
 		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(pendingJson);
 		when(objectMapper.readValue(pendingJson, OauthPendingPayload.class)).thenReturn(payload);
-		when(signupUserWriter.createOrFind(HashUtil.sha256Hex(signupToken), payload, nickname, List.of())).thenReturn(userId);
+		when(signupUserWriter.createOrFind(requestHash, payload, nickname, List.of())).thenReturn(userId);
 		when(jwtTokenProvider.createToken(userId)).thenReturn(expectedToken);
 
 		// when
@@ -152,7 +153,7 @@ class UserServiceTest {
 		InOrder tokenOrder = inOrder(signupUserWriter, jwtTokenProvider, refreshTokenRepository,
 			oauthPendingRedisRepository);
 		ArgumentCaptor<RefreshToken> refreshTokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
-		tokenOrder.verify(signupUserWriter).createOrFind(HashUtil.sha256Hex(signupToken), payload, nickname, List.of());
+		tokenOrder.verify(signupUserWriter).createOrFind(requestHash, payload, nickname, List.of());
 		tokenOrder.verify(jwtTokenProvider).createToken(userId);
 		tokenOrder.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
 		tokenOrder.verify(oauthPendingRedisRepository).deleteByKey(signupToken);

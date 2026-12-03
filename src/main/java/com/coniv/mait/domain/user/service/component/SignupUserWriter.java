@@ -51,7 +51,8 @@ public class SignupUserWriter {
 			return existingUser.getId();
 		}
 
-		UserEntity user = UserEntity.fromSignup(payload.getEmail(), payload.getName(), providerId, provider, requestHash);
+		UserEntity user = UserEntity.fromSignup(payload.getEmail(), payload.getName(), providerId, provider,
+			requestHash);
 		String code = userNickNameGenerator.generateNicknameCode(nickname);
 		user.updateNickname(nickname, code);
 		UserEntity saved = userEntityRepository.save(user);
