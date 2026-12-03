@@ -208,7 +208,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		// then
 		UserEntity savedUser = assertSignupSaved("신규닉네임");
 		assertThat(refreshTokenRepository.findById(savedUser.getId())).isPresent();
-		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isNull();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isEmpty();
 	}
 
 	@Test
@@ -241,7 +241,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		assertThat(teamEntityRepository.count()).isEqualTo(teamCount);
 		assertThat(teamUserEntityRepository.count()).isEqualTo(membershipCount);
 		assertThat(userPolicyCheckHistoryRepository.count()).isEqualTo(policyHistoryCount);
-		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isNotNull();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
 		Mockito.verify(refreshTokenRepository, Mockito.never()).save(Mockito.any(RefreshToken.class));
 
 		Mockito.reset(policyService);
@@ -267,7 +267,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		// then
 		UserEntity committedUser = assertSignupSaved("신규닉네임");
 		assertThat(refreshTokenRepository.findById(committedUser.getId())).isEmpty();
-		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isNotNull();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
 
 		Mockito.reset(refreshTokenRepository);
 		Token retried = userService.signup(signupFixture.token(), "다른닉네임", policyChecks);
@@ -296,7 +296,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 			.email(suffix + "@example.com")
 			.name("신규유저")
 			.build();
-		oauthPendingRedisRepository.save(signupToken, objectMapper.writeValueAsString(payload));
+		oauthPendingRedisRepository.save(signupToken, payload);
 		return new SignupFixture(signupToken, providerId, policyId);
 	}
 
@@ -324,7 +324,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		assertThat(jwtTokenProvider.getUserId(token.accessToken())).isEqualTo(userId);
 		assertThat(refreshTokenRepository.findById(userId).orElseThrow().getRefreshToken())
 			.isEqualTo(token.refreshToken());
-		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isNull();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isEmpty();
 	}
 
 	private record SignupFixture(String token, String providerId, Long policyId) {

@@ -27,7 +27,6 @@ import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -45,9 +44,6 @@ class UserServiceTest {
 
 	@Mock
 	private OauthPendingRedisRepository oauthPendingRedisRepository;
-
-	@Mock
-	private ObjectMapper objectMapper;
 
 	@Mock
 	private JwtTokenProvider jwtTokenProvider;
@@ -124,8 +120,6 @@ class UserServiceTest {
 		// given
 		String signupToken = "signup-token";
 		String nickname = "신규유저";
-		String pendingJson = "{\"provider\":\"google\",\"providerId\":\"pid\","
-			+ "\"email\":\"new@example.com\",\"name\":\"홍길동\"}";
 
 		OauthPendingPayload payload = OauthPendingPayload.builder()
 			.provider("google")
@@ -137,8 +131,7 @@ class UserServiceTest {
 		Long userId = 10L;
 		Token expectedToken = new Token("access", "refresh");
 
-		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(pendingJson);
-		when(objectMapper.readValue(pendingJson, OauthPendingPayload.class)).thenReturn(payload);
+		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(Optional.of(payload));
 		when(signupUserWriter.createOrFind(payload, nickname, List.of())).thenReturn(userId);
 		when(jwtTokenProvider.createToken(userId)).thenReturn(expectedToken);
 
@@ -164,7 +157,7 @@ class UserServiceTest {
 	void signup_Failure_SignupTokenNotFound() {
 		// given
 		String signupToken = "expired-token";
-		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(null);
+		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(Optional.empty());
 
 		// when & then
 		assertThatThrownBy(() -> userService.signup(signupToken, "닉네임", List.of()))
@@ -174,4 +167,5 @@ class UserServiceTest {
 		verifyNoInteractions(signupUserWriter, jwtTokenProvider, refreshTokenRepository);
 		verify(oauthPendingRedisRepository, never()).deleteByKey(any());
 	}
+
 }

@@ -22,7 +22,6 @@ import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
 import com.coniv.mait.global.oauth.constant.AuthConstant;
 import com.coniv.mait.global.util.Base62Convertor;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -54,11 +53,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 				.name(oauthDetails.getUser().getName())
 				.build();
 
-			ObjectMapper mapper = new ObjectMapper();
-			String json = mapper.writeValueAsString(payload);
-
 			String signupKey = Base62Convertor.uuidToBase62(UUID.randomUUID());
-			oauthPendingRedisRepository.save(signupKey, json);
+			oauthPendingRedisRepository.save(signupKey, payload);
 
 			response.addHeader("Set-Cookie", cookieFactory.createOauthSignupCookie(signupKey).toString());
 			response.sendRedirect(authConstant.getOauthSignupUrl());

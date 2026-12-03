@@ -19,8 +19,6 @@ import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
 import com.coniv.mait.global.lock.DistributedLock;
 import com.coniv.mait.web.user.dto.PolicyCheckRequest;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +31,6 @@ public class UserService {
 	private final UserNickNameGenerator userNickNameGenerator;
 	private final SignupUserWriter signupUserWriter;
 	private final OauthPendingRedisRepository oauthPendingRedisRepository;
-	private final ObjectMapper objectMapper;
 	private final JwtTokenProvider jwtTokenProvider;
 	private final RefreshTokenRepository refreshTokenRepository;
 
@@ -60,24 +57,12 @@ public class UserService {
 
 	@DistributedLock(key = "'oauth-signup:' + T(com.coniv.mait.global.util.HashUtil).sha256Hex(#signupToken)")
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
-		OauthPendingPayload payload = readPendingSignup(signupToken);
+		OauthPendingPayload payload = oauthPendingRedisRepository.findByKey(signupToken)
+			.orElseThrow(() -> new EntityNotFoundException("Signup token not found or expired"));
 		Long userId = signupUserWriter.createOrFind(payload, nickname, policyChecks);
 		Token token = issueSignupToken(userId);
 		oauthPendingRedisRepository.deleteByKey(signupToken);
 		return token;
-	}
-
-	private OauthPendingPayload readPendingSignup(String signupToken) {
-		String value = oauthPendingRedisRepository.findByKey(signupToken);
-		if (value == null) {
-			throw new EntityNotFoundException("Signup token not found or expired");
-		}
-
-		try {
-			return objectMapper.readValue(value, OauthPendingPayload.class);
-		} catch (JsonProcessingException e) {
-			throw new RuntimeException("Failed to parse pending signup payload", e);
-		}
 	}
 
 	private Token issueSignupToken(Long userId) {
