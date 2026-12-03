@@ -269,7 +269,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 			.with(csrf());
 		mockMvc.perform(signup)
 			.andExpect(status().isServiceUnavailable())
-			.andExpect(jsonPath("$.code").value("SU-002"));
+			.andExpect(jsonPath("$.code").value("SU-003"));
 
 		// then
 		UserEntity committedUser = assertSignupSaved("신규닉네임");
