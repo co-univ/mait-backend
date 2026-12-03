@@ -12,6 +12,7 @@ import com.coniv.mait.domain.question.exception.QuestionSetStatusException;
 import com.coniv.mait.domain.solve.exception.QuestionSolvingException;
 import com.coniv.mait.domain.team.exception.TeamInvitationFailException;
 import com.coniv.mait.domain.team.exception.TeamManagerException;
+import com.coniv.mait.domain.user.exception.SignupException;
 import com.coniv.mait.domain.user.exception.UserRoleException;
 import com.coniv.mait.global.exception.CommonExceptionCode;
 import com.coniv.mait.global.exception.custom.DistributedLockException;
@@ -131,6 +132,14 @@ public class CustomExceptionHandler {
 		log.info("teamManagerException 발생: {}, {}", exception.getMessage(), request.getRequestURI());
 		return ResponseEntity.status(CommonExceptionCode.TEAM_MANAGER_EXCEPTION.getStatus())
 			.body(ErrorResponse.of(CommonExceptionCode.TEAM_MANAGER_EXCEPTION, List.of(exception.getMessage())));
+	}
+
+	@ExceptionHandler(SignupException.class)
+	public ResponseEntity<ErrorResponse> handleSignupException(SignupException exception,
+		HttpServletRequest request) {
+		log.info("SignupException 발생: {}, {}", exception.getExceptionCode().getCode(), request.getRequestURI());
+		return ResponseEntity.status(exception.getExceptionCode().getStatus())
+			.body(ErrorResponse.from(exception.getExceptionCode()));
 	}
 
 	@ExceptionHandler(QuestionSolvingException.class)
