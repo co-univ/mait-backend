@@ -48,7 +48,6 @@ import com.coniv.mait.global.auth.jwt.RefreshToken;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
-import com.coniv.mait.global.exception.custom.IdempotencyException;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
 import com.coniv.mait.login.WithCustomUser;
 import com.coniv.mait.web.integration.BaseIntegrationTest;
@@ -274,27 +273,6 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		Token retried = userService.signup(signupFixture.token(), "다른닉네임", policyChecks);
 		assertThat(assertSignupSaved("신규닉네임").getId()).isEqualTo(committedUser.getId());
 		assertIssuedTokens(retried, committedUser.getId());
-	}
-
-	@Test
-	@Transactional(propagation = Propagation.NOT_SUPPORTED)
-	@DisplayName("같은 소셜 계정의 다른 가입 토큰으로는 로그인 토큰을 발급하지 않는다")
-	void signup_DifferentTokenForExistingAccount_IsRejected() throws Exception {
-		signupFixture = prepareSignup();
-		String payload = oauthPendingRedisRepository.findByKey(signupFixture.token());
-		userService.signup(signupFixture.token(), "최초닉네임", signupFixture.policyChecks());
-		String otherToken = UUID.randomUUID().toString();
-		oauthPendingRedisRepository.save(otherToken, payload);
-		try {
-			Mockito.clearInvocations(refreshTokenRepository);
-			assertThatThrownBy(() -> userService.signup(otherToken, "다른닉네임", signupFixture.policyChecks()))
-				.isInstanceOf(IdempotencyException.class)
-				.hasMessage("이미 가입된 소셜 계정입니다.");
-			Mockito.verify(refreshTokenRepository, Mockito.never()).save(Mockito.any(RefreshToken.class));
-			assertSignupSaved("최초닉네임");
-		} finally {
-			oauthPendingRedisRepository.deleteByKey(otherToken);
-		}
 	}
 
 	private SignupFixture prepareSignup() throws Exception {

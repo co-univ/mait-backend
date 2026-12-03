@@ -45,9 +45,6 @@ public class UserEntity extends BaseTimeEntity {
 	@Column(unique = true)
 	private String providerId;
 
-	@Column(name = "signup_request_hash", length = 64, unique = true, updatable = false)
-	private String signupRequestHash;
-
 	@Enumerated(EnumType.STRING)
 	private LoginProvider loginProvider;
 
@@ -75,13 +72,6 @@ public class UserEntity extends BaseTimeEntity {
 	public static UserEntity socialLoginUser(String email, String name, String providerId,
 		LoginProvider loginProvider) {
 		return new UserEntity(email, name, null, false, providerId, loginProvider);
-	}
-
-	public static UserEntity fromSignup(String email, String name, String providerId, LoginProvider provider,
-		String requestHash) {
-		UserEntity user = socialLoginUser(email, name, providerId, provider);
-		user.signupRequestHash = requestHash;
-		return user;
 	}
 
 	public static UserEntity localLoginUser(String email, String password, String name, String nickname) {
