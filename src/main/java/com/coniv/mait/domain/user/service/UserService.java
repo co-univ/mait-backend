@@ -1,9 +1,5 @@
 package com.coniv.mait.domain.user.service;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -62,22 +58,13 @@ public class UserService {
 		return RandomNicknameUtil.generateRandomNickname();
 	}
 
-	@DistributedLock(key = "T(com.coniv.mait.domain.user.service.UserService).signupLockKey(#signupToken)")
+	@DistributedLock(key = "'oauth-signup:' + T(com.coniv.mait.global.util.HashUtil).sha256Hex(#signupToken)")
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		OauthPendingPayload payload = readPendingSignup(signupToken);
 		Long userId = signupUserWriter.createOrFind(payload, nickname, policyChecks);
 		Token token = issueSignupToken(userId);
 		oauthPendingRedisRepository.deleteByKey(signupToken);
 		return token;
-	}
-
-	public static String signupLockKey(String signupToken) {
-		try {
-			byte[] hash = MessageDigest.getInstance("SHA-256").digest(signupToken.getBytes(StandardCharsets.UTF_8));
-			return "oauth-signup:" + HexFormat.of().formatHex(hash);
-		} catch (NoSuchAlgorithmException e) {
-			throw new IllegalStateException("SHA-256 is unavailable", e);
-		}
 	}
 
 	private OauthPendingPayload readPendingSignup(String signupToken) {

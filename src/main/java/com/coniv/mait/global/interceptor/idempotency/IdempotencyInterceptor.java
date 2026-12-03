@@ -1,10 +1,5 @@
 package com.coniv.mait.global.interceptor.idempotency;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
-
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.security.core.Authentication;
@@ -17,6 +12,7 @@ import org.springframework.web.util.WebUtils;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.exception.CommonExceptionCode;
 import com.coniv.mait.global.exception.custom.IdempotencyException;
+import com.coniv.mait.global.util.HashUtil;
 
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -53,8 +49,8 @@ public class IdempotencyInterceptor implements HandlerInterceptor {
 			throw new IllegalStateException("멱등성 요청 본문 래퍼가 필요합니다.");
 		}
 		String path = request.getRequestURI().substring(request.getContextPath().length());
-		String key = user.id() + ":" + hash(path) + ":" + hash(clientKey);
-		String fingerprint = hash(wrapped.getBody());
+		String key = user.id() + ":" + HashUtil.sha256Hex(path) + ":" + HashUtil.sha256Hex(clientKey);
+		String fingerprint = HashUtil.sha256Hex(wrapped.getBody());
 		IdempotencyRecord processing = IdempotencyRecord.processing(fingerprint);
 		if (idempotencyRedisRepository.claim(key, processing)) {
 			request.setAttribute(EXECUTION_ATTRIBUTE, new Execution(key, processing));
@@ -93,18 +89,6 @@ public class IdempotencyInterceptor implements HandlerInterceptor {
 			execution.processing(), cached);
 		if (!responseSaved) {
 			log.error("멱등성 응답 저장 시 실행 소유권이 없습니다. key={}", execution.key());
-		}
-	}
-
-	private String hash(String value) {
-		return hash(value.getBytes(StandardCharsets.UTF_8));
-	}
-
-	private String hash(byte[] value) {
-		try {
-			return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value));
-		} catch (NoSuchAlgorithmException exception) {
-			throw new IllegalStateException(exception);
 		}
 	}
 
