@@ -132,7 +132,7 @@ class UserServiceTest {
 		Token expectedToken = new Token("access", "refresh");
 
 		when(oauthPendingRedisRepository.findByKey(signupToken)).thenReturn(Optional.of(payload));
-		when(signupUserWriter.create(payload, nickname, List.of())).thenReturn(userId);
+		when(signupUserWriter.createOrFind(payload, nickname, List.of())).thenReturn(userId);
 		when(jwtTokenProvider.createToken(userId)).thenReturn(expectedToken);
 
 		// when
@@ -144,7 +144,7 @@ class UserServiceTest {
 		InOrder tokenOrder = inOrder(signupUserWriter, jwtTokenProvider, refreshTokenRepository,
 			oauthPendingRedisRepository);
 		ArgumentCaptor<RefreshToken> refreshTokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
-		tokenOrder.verify(signupUserWriter).create(payload, nickname, List.of());
+		tokenOrder.verify(signupUserWriter).createOrFind(payload, nickname, List.of());
 		tokenOrder.verify(jwtTokenProvider).createToken(userId);
 		tokenOrder.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
 		tokenOrder.verify(oauthPendingRedisRepository).deleteByKey(signupToken);

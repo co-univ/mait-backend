@@ -1,5 +1,6 @@
 package com.coniv.mait.web.user.controller;
 
+import static com.coniv.mait.global.auth.jwt.constant.TokenConstants.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -253,7 +254,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 	@Test
 	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	@DisplayName("가입 커밋 후 Redis 저장 실패를 재시도해도 가입 DB 데이터가 중복 생성되지 않는다")
-	void signup_RefreshSaveFailure_RequiresLogin() throws Exception {
+	void signup_RefreshSaveFailure_RetryLogsInCommittedUser() throws Exception {
 		// given
 		signupFixture = prepareSignup();
 		List<PolicyCheckRequest> policyChecks = signupFixture.policyChecks();
@@ -268,7 +269,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 			.with(csrf());
 		mockMvc.perform(signup)
 			.andExpect(status().isServiceUnavailable())
-			.andExpect(jsonPath("$.code").value("SU-003"));
+			.andExpect(jsonPath("$.code").value("SU-002"));
 
 		// then
 		UserEntity committedUser = assertSignupSaved("신규닉네임");
@@ -276,11 +277,13 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
 
 		Mockito.reset(refreshTokenRepository);
-		mockMvc.perform(signup)
-			.andExpect(status().isConflict())
-			.andExpect(jsonPath("$.code").value("SU-002"));
+		String accessToken = mockMvc.perform(signup)
+			.andExpect(status().isOk())
+			.andReturn().getResponse().getHeader(ACCESS_TOKEN);
 		assertThat(assertSignupSaved("신규닉네임").getId()).isEqualTo(committedUser.getId());
-		Mockito.verify(refreshTokenRepository, Mockito.never()).save(Mockito.any(RefreshToken.class));
+		assertThat(jwtTokenProvider.getUserId(accessToken)).isEqualTo(committedUser.getId());
+		assertThat(refreshTokenRepository.findById(committedUser.getId())).isPresent();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isEmpty();
 	}
 
 	private SignupFixture prepareSignup() throws Exception {

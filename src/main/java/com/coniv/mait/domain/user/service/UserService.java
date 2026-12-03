@@ -61,7 +61,7 @@ public class UserService {
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		OauthPendingPayload payload = oauthPendingRedisRepository.findByKey(signupToken)
 			.orElseThrow(() -> new EntityNotFoundException("Signup token not found or expired"));
-		Long userId = signupUserWriter.create(payload, nickname, policyChecks);
+		Long userId = signupUserWriter.createOrFind(payload, nickname, policyChecks);
 		try {
 			Token token = issueSignupToken(userId);
 			oauthPendingRedisRepository.deleteByKey(signupToken);

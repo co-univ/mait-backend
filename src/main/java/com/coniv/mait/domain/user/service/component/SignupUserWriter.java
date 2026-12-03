@@ -29,7 +29,7 @@ public class SignupUserWriter {
 	private final PolicyService policyService;
 
 	@Transactional(propagation = Propagation.REQUIRES_NEW)
-	public Long create(OauthPendingPayload payload, String nickname, List<PolicyCheckRequest> policyChecks) {
+	public Long createOrFind(OauthPendingPayload payload, String nickname, List<PolicyCheckRequest> policyChecks) {
 		LoginProvider provider = LoginProvider.findByProvider(payload.getProvider());
 		String providerId = payload.getProviderId();
 		UserEntity existingUser = userEntityRepository.findByProviderId(providerId).orElse(null);
@@ -37,7 +37,10 @@ public class SignupUserWriter {
 			if (existingUser.getLoginProvider() != provider || !providerId.equals(existingUser.getProviderId())) {
 				throw new SignupException(SignupExceptionCode.IDENTITY_CONFLICT);
 			}
-			throw new SignupException(SignupExceptionCode.ALREADY_REGISTERED);
+			// 같은 가입 토큰으로 온 재시도(커밋 후 토큰 발급 실패 등)는 이미 만든 회원으로 이어서 로그인시킨다.
+			// 가입 토큰은 OAuth 인증을 통과해야만 발급되므로 소셜 로그인을 다시 하는 것과 결과가 같다.
+			// 재시도 요청의 닉네임·약관 동의는 반영하지 않고 처음 커밋된 값을 유지한다.
+			return existingUser.getId();
 		}
 
 		UserEntity user = UserEntity.socialLoginUser(payload.getEmail(), payload.getName(), providerId, provider);
