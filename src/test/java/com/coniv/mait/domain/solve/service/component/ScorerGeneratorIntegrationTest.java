@@ -19,8 +19,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -95,7 +95,7 @@ class ScorerGeneratorIntegrationTest {
 	void updateScorer_withoutTransaction_throwsException() {
 		// when & then
 		assertThatThrownBy(() -> scorerGenerator.updateScorer(questionId, 1L, 1L))
-			.isInstanceOf(IllegalTransactionStateException.class);
+			.isInstanceOf(InvalidDataAccessApiUsageException.class);
 		assertThat(questionScorerEntityRepository.findByQuestionId(questionId)).isEmpty();
 	}
 

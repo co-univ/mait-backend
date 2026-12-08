@@ -23,7 +23,6 @@ public interface QuestionScorerEntityRepository extends JpaRepository<QuestionSc
 	@Query("DELETE FROM QuestionScorerEntity s WHERE s.questionId = :questionId")
 	void deleteByQuestionId(@Param("questionId") Long questionId);
 
-	// 득점자가 없으면 저장하고, 있으면 더 빠른 순번일 때만 바꾼다. user_id 를 submit_order 보다 먼저 갱신해야 기존 순번과 비교된다.
 	@Modifying
 	@Query(value = "INSERT INTO question_scorers (question_id, user_id, submit_order, created_at, modified_at) "
 		+ "VALUES (:questionId, :userId, :submitOrder, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "

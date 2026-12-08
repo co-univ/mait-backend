@@ -29,7 +29,6 @@ public class QuestionSubmitRecordRegradeService {
 	private final AnswerGrader answerGrader;
 	private final ScorerGenerator scorerGenerator;
 
-	// 제출 기록 재채점과 득점자 재계산을 한 트랜잭션으로 묶어 둘 중 하나만 반영되지 않게 한다.
 	@Transactional
 	public void regradeSubmitRecords(final Long questionId) {
 		scorerGenerator.clearScorer(questionId);
