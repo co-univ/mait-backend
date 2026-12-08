@@ -138,10 +138,11 @@ class ScorerGeneratorIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("득점자 재계산 - 기존 득점자를 지우고 가장 빠른 정답 기록으로 다시 저장한다")
-	void recalculateScorer_replacesScorerWithFastestCorrectRecord() {
+	@DisplayName("득점자 재계산 - 기존 득점자 행을 유지한 채 가장 빠른 정답 기록으로 갱신한다")
+	void recalculateScorer_updatesScorerWithFastestCorrectRecord() {
 		// given
 		transactionTemplate.executeWithoutResult(status -> scorerGenerator.updateScorer(questionId, 1L, 1L));
+		Long scorerId = questionScorerEntityRepository.findByQuestionId(questionId).orElseThrow().getId();
 		answerSubmitRecordEntityRepository.saveAll(List.of(
 			submitRecord(1L, 1L, false),
 			submitRecord(2L, 2L, true),
@@ -149,7 +150,29 @@ class ScorerGeneratorIntegrationTest {
 
 		// when
 		transactionTemplate.executeWithoutResult(status -> {
-			scorerGenerator.clearScorer(questionId);
+			scorerGenerator.lockScorer(questionId);
+			scorerGenerator.recalculateScorer(questionId);
+		});
+
+		// then
+		assertThat(questionScorerEntityRepository.findByQuestionId(questionId))
+			.hasValueSatisfying(scorer -> assertThat(scorer)
+				.extracting(QuestionScorerEntity::getId, QuestionScorerEntity::getUserId,
+					QuestionScorerEntity::getSubmitOrder)
+				.containsExactly(scorerId, 2L, 2L));
+	}
+
+	@Test
+	@DisplayName("득점자 재계산 - 제출 순번이 없는 정답 기록은 득점자로 정하지 않는다")
+	void recalculateScorer_ignoresCorrectRecordWithoutSubmitOrder() {
+		// given
+		answerSubmitRecordEntityRepository.saveAll(List.of(
+			submitRecord(1L, null, true),
+			submitRecord(2L, 2L, true)));
+
+		// when
+		transactionTemplate.executeWithoutResult(status -> {
+			scorerGenerator.lockScorer(questionId);
 			scorerGenerator.recalculateScorer(questionId);
 		});
 
@@ -169,7 +192,7 @@ class ScorerGeneratorIntegrationTest {
 
 		// when
 		transactionTemplate.executeWithoutResult(status -> {
-			scorerGenerator.clearScorer(questionId);
+			scorerGenerator.lockScorer(questionId);
 			scorerGenerator.recalculateScorer(questionId);
 		});
 
