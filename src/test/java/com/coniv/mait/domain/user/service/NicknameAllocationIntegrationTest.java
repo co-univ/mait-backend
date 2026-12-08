@@ -5,6 +5,7 @@ import static org.mockito.BDDMockito.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -32,8 +33,6 @@ import com.coniv.mait.domain.user.service.dto.UserDto;
 import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
 import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties =
 	"spring.datasource.url=jdbc:h2:mem:nickname_allocation;MODE=MySQL;DATABASE_TO_UPPER=false")
@@ -60,9 +59,6 @@ class NicknameAllocationIntegrationTest {
 
 	@Autowired
 	private TeamUserEntityRepository teamUserEntityRepository;
-
-	@Autowired
-	private ObjectMapper objectMapper;
 
 	@Autowired
 	private TransactionTemplate transactionTemplate;
@@ -200,10 +196,10 @@ class NicknameAllocationIntegrationTest {
 		return saved;
 	}
 
-	private void preparePendingSignup(String email) throws JsonProcessingException {
+	private void preparePendingSignup(String email) {
 		OauthPendingPayload pending = OauthPendingPayload.builder()
 			.provider("google").providerId(signupProviderId).email(email).name("가입사용자").build();
-		given(oauthPendingRedisRepository.findByKey(signupToken)).willReturn(objectMapper.writeValueAsString(pending));
+		given(oauthPendingRedisRepository.findByKey(signupToken)).willReturn(Optional.of(pending));
 	}
 
 	private List<Integer> recordCodeAllocations(String... codes) {
