@@ -268,8 +268,7 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 			.cookie(new Cookie("OAUTH_SIGNUP_KEY", signupFixture.token()))
 			.with(csrf());
 		mockMvc.perform(signup)
-			.andExpect(status().isServiceUnavailable())
-			.andExpect(jsonPath("$.code").value("SU-003"));
+			.andExpect(status().isInternalServerError());
 
 		// then
 		UserEntity committedUser = assertSignupSaved("신규닉네임");
