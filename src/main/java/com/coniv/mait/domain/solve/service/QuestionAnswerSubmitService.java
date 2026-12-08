@@ -85,6 +85,7 @@ public class QuestionAnswerSubmitService {
 		final Long submitOrder = submitTiming.submitOrder();
 
 		final boolean isCorrect = answerGrader.gradeAnswer(question, submitAnswer);
+		final String submittedAnswer = objectMapper.writeValueAsString(submitAnswer);
 
 		if (isCorrect) {
 			scorerGenerator.updateScorer(questionId, user.getId(), submitOrder);
@@ -95,7 +96,7 @@ public class QuestionAnswerSubmitService {
 			.questionId(question.getId())
 			.isCorrect(isCorrect)
 			.submitOrder(submitOrder)
-			.submittedAnswer(objectMapper.writeValueAsString(submitAnswer))
+			.submittedAnswer(submittedAnswer)
 			.build();
 
 		answerSubmitRecordEntityRepository.save(submitRecord);
