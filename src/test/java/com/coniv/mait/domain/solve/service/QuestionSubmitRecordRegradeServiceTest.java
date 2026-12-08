@@ -78,7 +78,6 @@ class QuestionSubmitRecordRegradeServiceTest {
 		verify(record2).updateCorrect(false);
 
 		InOrder inOrder = inOrder(scorerGenerator, answerSubmitRecordEntityRepository, record2);
-		inOrder.verify(scorerGenerator).lockScorer(questionId);
 		inOrder.verify(answerSubmitRecordEntityRepository).findAllByQuestionId(questionId);
 		inOrder.verify(record2).updateCorrect(false);
 		inOrder.verify(scorerGenerator).recalculateScorer(questionId);

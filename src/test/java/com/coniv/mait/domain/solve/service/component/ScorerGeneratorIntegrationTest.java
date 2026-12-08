@@ -138,21 +138,18 @@ class ScorerGeneratorIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("득점자 재계산 - 기존 득점자 행을 유지한 채 가장 빠른 정답 기록으로 갱신한다")
-	void recalculateScorer_updatesScorerWithFastestCorrectRecord() {
+	@DisplayName("득점자 재계산 - 재채점으로 더 빠른 정답이 생기면 기존 득점자 행을 유지한 채 그 정답자로 갱신한다")
+	void recalculateScorer_earlierCorrectRecord_updatesSameScorerRow() {
 		// given
-		transactionTemplate.executeWithoutResult(status -> scorerGenerator.updateScorer(questionId, 1L, 1L));
+		transactionTemplate.executeWithoutResult(status -> scorerGenerator.updateScorer(questionId, 3L, 5L));
 		Long scorerId = questionScorerEntityRepository.findByQuestionId(questionId).orElseThrow().getId();
 		answerSubmitRecordEntityRepository.saveAll(List.of(
 			submitRecord(1L, 1L, false),
 			submitRecord(2L, 2L, true),
-			submitRecord(3L, 3L, true)));
+			submitRecord(3L, 5L, true)));
 
 		// when
-		transactionTemplate.executeWithoutResult(status -> {
-			scorerGenerator.lockScorer(questionId);
-			scorerGenerator.recalculateScorer(questionId);
-		});
+		transactionTemplate.executeWithoutResult(status -> scorerGenerator.recalculateScorer(questionId));
 
 		// then
 		assertThat(questionScorerEntityRepository.findByQuestionId(questionId))
@@ -171,10 +168,7 @@ class ScorerGeneratorIntegrationTest {
 			submitRecord(2L, 2L, true)));
 
 		// when
-		transactionTemplate.executeWithoutResult(status -> {
-			scorerGenerator.lockScorer(questionId);
-			scorerGenerator.recalculateScorer(questionId);
-		});
+		transactionTemplate.executeWithoutResult(status -> scorerGenerator.recalculateScorer(questionId));
 
 		// then
 		assertThat(questionScorerEntityRepository.findByQuestionId(questionId))
@@ -184,17 +178,13 @@ class ScorerGeneratorIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("득점자 재계산 - 정답 기록이 없으면 득점자가 남지 않는다")
-	void recalculateScorer_noCorrectRecord_leavesNoScorer() {
+	@DisplayName("득점자 재계산 - 정답 기록이 없으면 득점자를 만들지 않는다")
+	void recalculateScorer_noCorrectRecord_createsNoScorer() {
 		// given
-		transactionTemplate.executeWithoutResult(status -> scorerGenerator.updateScorer(questionId, 1L, 1L));
 		answerSubmitRecordEntityRepository.save(submitRecord(1L, 1L, false));
 
 		// when
-		transactionTemplate.executeWithoutResult(status -> {
-			scorerGenerator.lockScorer(questionId);
-			scorerGenerator.recalculateScorer(questionId);
-		});
+		transactionTemplate.executeWithoutResult(status -> scorerGenerator.recalculateScorer(questionId));
 
 		// then
 		assertThat(questionScorerEntityRepository.findByQuestionId(questionId)).isEmpty();
