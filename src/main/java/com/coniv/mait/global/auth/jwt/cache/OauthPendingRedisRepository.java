@@ -53,7 +53,6 @@ public class OauthPendingRedisRepository {
 			throw new IllegalStateException("Failed to parse pending signup payload", e);
 		}
 
-		// payload는 OAuth 성공 시 서버가 저장한 값이므로 비어 있으면 클라이언트가 아닌 서버 데이터 이상이다.
 		if (payload == null || !StringUtils.hasText(payload.getProvider())
 			|| !StringUtils.hasText(payload.getProviderId())) {
 			throw new IllegalStateException("Pending signup payload is missing provider identity");
