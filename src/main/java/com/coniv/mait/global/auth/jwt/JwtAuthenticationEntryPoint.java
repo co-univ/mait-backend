@@ -8,11 +8,11 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 
+import com.coniv.mait.global.auth.jwt.constant.TokenConstants;
 import com.coniv.mait.global.exception.CommonExceptionCode;
 import com.coniv.mait.global.response.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import io.jsonwebtoken.ExpiredJwtException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +31,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
 		log.info("Unauthorized error: {}", authException.getMessage());
 		CommonExceptionCode exceptionCode = CommonExceptionCode.JWT_AUTH_EXCEPTION;
-		if (authException.getCause() instanceof ExpiredJwtException) {
+		if (Boolean.TRUE.equals(request.getAttribute(TokenConstants.EXPIRED_ACCESS_TOKEN_ATTRIBUTE))) {
 			exceptionCode = CommonExceptionCode.JWT_EXPIRED;
 		}
 		response.setStatus(exceptionCode.getStatus().value());
