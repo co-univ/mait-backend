@@ -4,20 +4,14 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.coniv.mait.domain.solve.entity.QuestionScorerEntity;
 
-import jakarta.persistence.LockModeType;
-
 public interface QuestionScorerEntityRepository extends JpaRepository<QuestionScorerEntity, Long> {
 	Optional<QuestionScorerEntity> findByQuestionId(Long questionId);
-
-	@Lock(LockModeType.PESSIMISTIC_WRITE)
-	Optional<QuestionScorerEntity> findWithLockByQuestionId(Long questionId);
 
 	List<QuestionScorerEntity> findAllByQuestionIdIn(List<Long> questionIds);
 

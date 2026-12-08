@@ -31,8 +31,6 @@ public class QuestionSubmitRecordRegradeService {
 
 	@Transactional
 	public void regradeSubmitRecords(final Long questionId) {
-		scorerGenerator.lockScorer(questionId);
-
 		QuestionEntity question = questionReader.getQuestion(questionId);
 		if (question.getType() != QuestionType.SHORT && question.getType() != QuestionType.FILL_BLANK) {
 			log.warn("[재채점 실패] 예상치 못한 타입의 재채점 시도 type={}", question.getType());
