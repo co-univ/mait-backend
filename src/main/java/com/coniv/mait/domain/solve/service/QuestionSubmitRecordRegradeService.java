@@ -31,7 +31,7 @@ public class QuestionSubmitRecordRegradeService {
 
 	@Transactional
 	public void regradeSubmitRecords(final Long questionId) {
-		scorerGenerator.clearScorer(questionId);
+		scorerGenerator.lockScorer(questionId);
 
 		QuestionEntity question = questionReader.getQuestion(questionId);
 		if (question.getType() != QuestionType.SHORT && question.getType() != QuestionType.FILL_BLANK) {

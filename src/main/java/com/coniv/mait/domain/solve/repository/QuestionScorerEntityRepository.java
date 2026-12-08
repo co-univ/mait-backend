@@ -4,24 +4,26 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import com.coniv.mait.domain.solve.entity.QuestionScorerEntity;
 
+import jakarta.persistence.LockModeType;
+
 public interface QuestionScorerEntityRepository extends JpaRepository<QuestionScorerEntity, Long> {
 	Optional<QuestionScorerEntity> findByQuestionId(Long questionId);
+
+	@Lock(LockModeType.PESSIMISTIC_WRITE)
+	Optional<QuestionScorerEntity> findWithLockByQuestionId(Long questionId);
 
 	List<QuestionScorerEntity> findAllByQuestionIdIn(List<Long> questionIds);
 
 	@Modifying
 	@Query("DELETE FROM QuestionScorerEntity s WHERE s.questionId IN :questionIds")
 	void deleteAllByQuestionIdIn(@Param("questionIds") List<Long> questionIds);
-
-	@Modifying
-	@Query("DELETE FROM QuestionScorerEntity s WHERE s.questionId = :questionId")
-	void deleteByQuestionId(@Param("questionId") Long questionId);
 
 	@Modifying
 	@Query(value = "INSERT INTO question_scorers (question_id, user_id, submit_order, created_at, modified_at) "
