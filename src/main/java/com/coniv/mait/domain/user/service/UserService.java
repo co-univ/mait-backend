@@ -9,6 +9,7 @@ import com.coniv.mait.domain.auth.dto.OauthPendingPayload;
 import com.coniv.mait.domain.user.component.UserNickNameGenerator;
 import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
+import com.coniv.mait.domain.user.service.component.RetryOnNicknameCollision;
 import com.coniv.mait.domain.user.service.component.SignupUserWriter;
 import com.coniv.mait.domain.user.service.dto.UserDto;
 import com.coniv.mait.domain.user.util.RandomNicknameUtil;
@@ -40,13 +41,20 @@ public class UserService {
 		return UserDto.from(user);
 	}
 
+	@RetryOnNicknameCollision
 	@Transactional
 	public UserDto updateUserNickname(final Long userId, final String newNickname) {
 		UserEntity user = userEntityRepository.findById(userId)
 			.orElseThrow(() -> new EntityNotFoundException("User not found with id: " + userId));
 
-		String code = userNickNameGenerator.generateNicknameCode(newNickname);
-		user.updateNickname(newNickname, code);
+		String normalizedNickname = newNickname.trim();
+		String existingCode = user.getNicknameCode();
+		if (normalizedNickname.equals(user.getNickname()) && existingCode != null && existingCode.matches("[0-9]{4}")) {
+			return UserDto.from(user);
+		}
+
+		String code = userNickNameGenerator.generateNicknameCode(normalizedNickname);
+		user.updateNickname(normalizedNickname, code);
 
 		return UserDto.from(user);
 	}
@@ -56,6 +64,7 @@ public class UserService {
 	}
 
 	@DistributedLock(key = "'oauth-signup:' + T(com.coniv.mait.global.util.HashUtil).sha256Hex(#signupToken)")
+	@RetryOnNicknameCollision
 	public Token signup(String signupToken, String nickname, List<PolicyCheckRequest> policyChecks) {
 		OauthPendingPayload payload = oauthPendingRedisRepository.findByKey(signupToken)
 			.orElseThrow(() -> new EntityNotFoundException("Signup token not found or expired"));

@@ -24,7 +24,8 @@ public class UserNickNameGenerator {
 	private final UserEntityRepository userEntityRepository;
 
 	public String generateNicknameCode(final String nickname) {
-		List<UserEntity> existUserEntity = userEntityRepository.findAllByNickname(nickname);
+		String normalizedNickname = nickname.trim();
+		List<UserEntity> existUserEntity = userEntityRepository.findAllByNickname(normalizedNickname);
 
 		Set<Integer> existCodes = existUserEntity.stream()
 			.map(UserEntity::getNicknameCode)
@@ -33,7 +34,7 @@ public class UserNickNameGenerator {
 			.collect(Collectors.toSet());
 
 		if (existCodes.size() >= TOTAL_CODE_RANGE) {
-			throw new UserParameterException("해당 닉네임은 사용할 수 없습니다: " + nickname);
+			throw new UserParameterException("해당 닉네임은 사용할 수 없습니다: " + normalizedNickname);
 		}
 
 		int startCode = RandomUtil.getRandomNumber(TOTAL_CODE_RANGE);
@@ -45,6 +46,6 @@ public class UserNickNameGenerator {
 			}
 		}
 
-		throw new UserParameterException("해당 닉네임은 사용할 수 없습니다: " + nickname);
+		throw new UserParameterException("해당 닉네임은 사용할 수 없습니다: " + normalizedNickname);
 	}
 }
