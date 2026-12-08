@@ -13,6 +13,7 @@ import com.coniv.mait.domain.question.service.component.QuestionReader;
 import com.coniv.mait.domain.solve.entity.AnswerSubmitRecordEntity;
 import com.coniv.mait.domain.solve.repository.AnswerSubmitRecordEntityRepository;
 import com.coniv.mait.domain.solve.service.component.AnswerGrader;
+import com.coniv.mait.domain.solve.service.component.ScorerGenerator;
 import com.coniv.mait.domain.solve.service.dto.SubmitAnswerDto;
 
 import lombok.RequiredArgsConstructor;
@@ -26,6 +27,7 @@ public class QuestionSubmitRecordRegradeService {
 	private final QuestionReader questionReader;
 	private final AnswerSubmitRecordEntityRepository answerSubmitRecordEntityRepository;
 	private final AnswerGrader answerGrader;
+	private final ScorerGenerator scorerGenerator;
 
 	@Transactional
 	public void regradeSubmitRecords(final Long questionId) {
@@ -43,6 +45,8 @@ public class QuestionSubmitRecordRegradeService {
 			boolean regradedResult = answerGrader.gradeAnswer(question, submitAnswer);
 			submitRecord.updateCorrect(regradedResult);
 		}
+
+		scorerGenerator.recalculateScorer(questionId);
 	}
 }
 

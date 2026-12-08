@@ -28,7 +28,6 @@ import com.coniv.mait.domain.solve.repository.AnswerSubmitRecordEntityRepository
 import com.coniv.mait.domain.solve.service.component.AnswerGrader;
 import com.coniv.mait.domain.solve.service.component.QuestionSetParticipantManager;
 import com.coniv.mait.domain.solve.service.component.ScorerGenerator;
-import com.coniv.mait.domain.solve.service.component.ScorerProcessor;
 import com.coniv.mait.domain.solve.service.component.SubmitTimingProcessor;
 import com.coniv.mait.domain.solve.service.dto.AnswerSubmitRecordDto;
 import com.coniv.mait.domain.solve.service.dto.MultipleQuestionSubmitAnswer;
@@ -63,9 +62,6 @@ class QuestionAnswerSubmitServiceTest {
 
 	@Mock
 	private SubmitTimingProcessor submitTimingProcessor;
-
-	@Mock
-	private ScorerProcessor scorerProcessor;
 
 	@Mock
 	private ScorerGenerator scorerGenerator;
@@ -113,7 +109,6 @@ class QuestionAnswerSubmitServiceTest {
 			when(answerSubmitRecordEntityRepository.existsByUserIdAndQuestionIdAndIsCorrectTrue(userId, questionId))
 				.thenReturn(false);
 			when(answerGrader.gradeAnswer(mockQuestion, submitAnswer)).thenReturn(true);
-			when(scorerProcessor.getScorer(questionId, userId, submitOrder)).thenReturn(userId);
 			when(objectMapper.writeValueAsString(submitAnswer)).thenReturn("{\"submitAnswers\":[1]}");
 			when(answerSubmitRecordEntityRepository.save(any(AnswerSubmitRecordEntity.class)))
 				.thenAnswer(invocation -> {
@@ -325,6 +320,44 @@ class QuestionAnswerSubmitServiceTest {
 			assertThat(result.getTimeGapMillis()).isEqualTo(1500L);
 			verify(answerSubmitRecordEntityRepository).save(any(AnswerSubmitRecordEntity.class));
 			verify(scorerGenerator, never()).updateScorer(any(), any(), any());
+		}
+
+		@Test
+		@DisplayName("답안 직렬화에 실패하면 득점자 갱신과 제출 기록 저장을 하지 않는다")
+		void submitAnswer_SerializationFails_NoScorerUpdateAndNoRecord() throws JsonProcessingException {
+			// given
+			Long questionSetId = 1L;
+			Long questionId = 1L;
+			Long userId = 1L;
+			Long teamId = 1L;
+			MultipleQuestionSubmitAnswer submitAnswer = new MultipleQuestionSubmitAnswer(List.of(1L));
+
+			UserEntity mockUser = mock(UserEntity.class);
+			QuestionSetEntity mockQuestionSet = mock(QuestionSetEntity.class);
+			MultipleQuestionEntity mockQuestion = mock(MultipleQuestionEntity.class);
+
+			when(mockUser.getId()).thenReturn(userId);
+			when(mockQuestionSet.getTeamId()).thenReturn(teamId);
+			when(mockQuestion.getQuestionSet()).thenReturn(mockQuestionSet);
+			when(mockQuestion.canSolve()).thenReturn(true);
+
+			when(submitTimingProcessor.process(questionId)).thenReturn(new SubmitTimingDto(1L, 0L));
+			when(userEntityRepository.findById(userId)).thenReturn(Optional.of(mockUser));
+			when(questionReader.getQuestion(questionId, questionSetId)).thenReturn(mockQuestion);
+			when(questionSetParticipantManager.isParticipating(mockUser, mockQuestionSet)).thenReturn(true);
+			when(answerSubmitRecordEntityRepository.existsByUserIdAndQuestionIdAndIsCorrectTrue(userId, questionId))
+				.thenReturn(false);
+			when(answerGrader.gradeAnswer(mockQuestion, submitAnswer)).thenReturn(true);
+			when(objectMapper.writeValueAsString(submitAnswer)).thenThrow(new JsonProcessingException("직렬화 실패") {
+			});
+
+			// when & then
+			assertThatThrownBy(
+				() -> questionAnswerSubmitService.submitAnswer(questionSetId, questionId, userId, submitAnswer))
+				.isInstanceOf(JsonProcessingException.class)
+				.hasMessageContaining("직렬화 실패");
+			verify(scorerGenerator, never()).updateScorer(any(), any(), any());
+			verify(answerSubmitRecordEntityRepository, never()).save(any());
 		}
 	}
 

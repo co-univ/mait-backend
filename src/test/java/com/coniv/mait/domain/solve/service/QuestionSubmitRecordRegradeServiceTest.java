@@ -10,6 +10,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,6 +23,7 @@ import com.coniv.mait.domain.question.service.component.QuestionReader;
 import com.coniv.mait.domain.solve.entity.AnswerSubmitRecordEntity;
 import com.coniv.mait.domain.solve.repository.AnswerSubmitRecordEntityRepository;
 import com.coniv.mait.domain.solve.service.component.AnswerGrader;
+import com.coniv.mait.domain.solve.service.component.ScorerGenerator;
 import com.coniv.mait.domain.solve.service.dto.SubmitAnswerDto;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,6 +37,9 @@ class QuestionSubmitRecordRegradeServiceTest {
 
 	@Mock
 	private AnswerGrader answerGrader;
+
+	@Mock
+	private ScorerGenerator scorerGenerator;
 
 	@InjectMocks
 	private QuestionSubmitRecordRegradeService questionSubmitRecordRegradeService;
@@ -71,6 +76,11 @@ class QuestionSubmitRecordRegradeServiceTest {
 		verify(answerGrader, times(2)).gradeAnswer(eq(question), any(SubmitAnswerDto.class));
 		verify(record1).updateCorrect(true);
 		verify(record2).updateCorrect(false);
+
+		InOrder inOrder = inOrder(scorerGenerator, answerSubmitRecordEntityRepository, record2);
+		inOrder.verify(answerSubmitRecordEntityRepository).findAllByQuestionId(questionId);
+		inOrder.verify(record2).updateCorrect(false);
+		inOrder.verify(scorerGenerator).recalculateScorer(questionId);
 	}
 
 	@Test
@@ -90,6 +100,7 @@ class QuestionSubmitRecordRegradeServiceTest {
 				assertThat(qse.getExceptionCode())
 					.isEqualTo(QuestionExceptionCode.UNAVAILABLE_TYPE);
 			});
+		verify(scorerGenerator, never()).recalculateScorer(any());
 	}
 }
 

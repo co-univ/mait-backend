@@ -18,4 +18,15 @@ public interface QuestionScorerEntityRepository extends JpaRepository<QuestionSc
 	@Modifying
 	@Query("DELETE FROM QuestionScorerEntity s WHERE s.questionId IN :questionIds")
 	void deleteAllByQuestionIdIn(@Param("questionIds") List<Long> questionIds);
+
+	@Modifying
+	@Query(value = "INSERT INTO question_scorers (question_id, user_id, submit_order, created_at, modified_at) "
+		+ "VALUES (:questionId, :userId, :submitOrder, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) "
+		+ "ON DUPLICATE KEY UPDATE "
+		+ "user_id = CASE WHEN VALUES(submit_order) < submit_order THEN VALUES(user_id) ELSE user_id END, "
+		+ "submit_order = LEAST(submit_order, VALUES(submit_order)), "
+		+ "modified_at = CURRENT_TIMESTAMP",
+		nativeQuery = true)
+	void upsertIfEarlier(@Param("questionId") Long questionId, @Param("userId") Long userId,
+		@Param("submitOrder") Long submitOrder);
 }

@@ -4,7 +4,6 @@ public final class QuestionRedisKeys {
 
 	private static final String SUBMIT_ORDER_PREFIX = "$submit:order:questionId:";
 	private static final String SUBMIT_FIRST_TIME_PREFIX = "$submit:first-time:questionId:";
-	private static final String SCORER_PREFIX = "$scorer:questionId:";
 	private static final String AI_STATUS_PREFIX = "question_set_ai_status:";
 	private static final String REVIEW_PREFIX = "review:last_viewed:question_set:";
 	private static final String USER_PREFIX = "user:";
@@ -22,10 +21,6 @@ public final class QuestionRedisKeys {
 
 	public static String submitFirstTime(final Long questionId) {
 		return SUBMIT_FIRST_TIME_PREFIX + questionId;
-	}
-
-	public static String scorer(final Long questionId) {
-		return SCORER_PREFIX + questionId;
 	}
 
 	public static String aiStatus(final Long questionSetId) {

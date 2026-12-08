@@ -17,7 +17,8 @@ public interface AnswerSubmitRecordEntityRepository extends JpaRepository<Answer
 
 	List<AnswerSubmitRecordEntity> findAllByQuestionIdInAndIsCorrect(List<Long> questionIds, boolean isCorrect);
 
-	Optional<AnswerSubmitRecordEntity> findFirstByQuestionIdAndIsCorrectTrueOrderBySubmitOrderAsc(Long questionId);
+	Optional<AnswerSubmitRecordEntity>
+		findFirstByQuestionIdAndIsCorrectTrueAndSubmitOrderIsNotNullOrderBySubmitOrderAsc(Long questionId);
 
 	boolean existsByUserIdAndQuestionIdAndIsCorrectTrue(Long id, Long questionId);
 
