@@ -63,4 +63,11 @@ public class UserPolicyCheckHistory extends BaseTimeEntity {
 		LocalDateTime checkTime) {
 		return new UserPolicyCheckHistory(isChecked, user, policy, checkTime);
 	}
+
+	public void updateCheck(Boolean isChecked, LocalDateTime checkTime) {
+		if (!this.isChecked.equals(isChecked)) {
+			this.isChecked = isChecked;
+			this.checkTime = checkTime;
+		}
+	}
 }

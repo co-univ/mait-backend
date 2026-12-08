@@ -4,11 +4,19 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -43,6 +51,9 @@ class PolicyServiceTest {
 
 	@Mock
 	private PolicyReader policyReader;
+
+	@Captor
+	private ArgumentCaptor<List<UserPolicyCheckHistory>> historiesCaptor;
 
 	@InjectMocks
 	private PolicyService policyService;
@@ -154,11 +165,11 @@ class PolicyServiceTest {
 				PolicyDto.from(policy3)
 			));
 
-		UserPolicyCheckHistory mockHistory = mock(UserPolicyCheckHistory.class);
-		when(mockHistory.getPolicy()).thenReturn(policy1);
+		UserPolicyCheckHistory history = UserPolicyCheckHistory.of(
+			true, mock(UserEntity.class), policy1, LocalDateTime.now());
 
 		when(userPolicyCheckHistoryRepository.findAllByUserId(userId))
-			.thenReturn(List.of(mockHistory));
+			.thenReturn(List.of(history));
 
 		// when
 		List<PolicyDto> result = policyService.findUnConfirmedPolicies(userId, timing);
@@ -192,11 +203,11 @@ class PolicyServiceTest {
 					.build()
 			));
 
-		UserPolicyCheckHistory mockHistory = mock(UserPolicyCheckHistory.class);
-		when(mockHistory.getPolicy()).thenReturn(policy1);
+		UserPolicyCheckHistory history = UserPolicyCheckHistory.of(
+			true, mock(UserEntity.class), policy1, LocalDateTime.now());
 
 		when(userPolicyCheckHistoryRepository.findAllByUserId(userId))
-			.thenReturn(List.of(mockHistory));
+			.thenReturn(List.of(history));
 
 		// when
 		List<PolicyDto> result = policyService.findUnConfirmedPolicies(userId, timing);
@@ -208,63 +219,133 @@ class PolicyServiceTest {
 	}
 
 	@Test
-	@DisplayName("정책 체크 - 성공")
+	@DisplayName("정책 체크 - 최신 필수 정책 동의와 선택 정책 미동의 저장")
 	void checkPolicies_Success() {
 		// given
 		Long userId = 1L;
-		UserEntity mockUser = mock(UserEntity.class);
-
-		PolicyEntity policy1 = mock(PolicyEntity.class);
-		when(policy1.getId()).thenReturn(1L);
-		when(policy1.getPolicyType()).thenReturn(PolicyType.ESSENTIAL);
-
-		PolicyEntity policy2 = mock(PolicyEntity.class);
-		when(policy2.getId()).thenReturn(2L);
-		when(policy2.getPolicyType()).thenReturn(PolicyType.OPTIONAL);
+		PolicyEntity essential = essentialPolicy(1L, 2);
+		PolicyEntity optional = optionalPolicy(2L);
 
 		List<PolicyCheckRequest> policyChecks = List.of(
-			new PolicyCheckRequest(1L, true),
-			new PolicyCheckRequest(2L, false)
+			new PolicyCheckRequest(essential.getId(), true),
+			new PolicyCheckRequest(optional.getId(), false)
 		);
 
-		when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(mockUser));
-		when(policyRepository.findAllById(anyList())).thenReturn(List.of(policy1, policy2));
+		when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(mock(UserEntity.class)));
+		when(policyRepository.findAllById(any())).thenReturn(List.of(essential, optional));
+		when(policyReader.findLatestPolicies(PolicyTiming.SIGN_UP))
+			.thenReturn(List.of(PolicyDto.from(essential), PolicyDto.from(optional)));
 
 		// when
 		LocalDateTime result = policyService.checkPolicies(userId, policyChecks);
 
 		// then
-		assertThat(result).isNotNull();
-		verify(userRepository).findById(userId);
-		verify(policyRepository).findAllById(anyList());
-		verify(userPolicyCheckHistoryRepository).saveAll(anyList());
+		verify(userPolicyCheckHistoryRepository).saveAll(historiesCaptor.capture());
+		assertThat(historiesCaptor.getValue())
+			.extracting(history -> history.getPolicy().getId(), UserPolicyCheckHistory::getIsChecked,
+				UserPolicyCheckHistory::getCheckTime)
+			.containsExactlyInAnyOrder(tuple(essential.getId(), true, result), tuple(optional.getId(), false, result));
 	}
 
 	@Test
-	@DisplayName("정책 체크 - 필수 정책 거부 시 예외 발생")
+	@DisplayName("정책 체크 - 기존 동의 이력과 관계없이 필수 정책 미동의 거부")
 	void checkPolicies_RejectEssential_ThrowsException() {
 		// given
 		Long userId = 1L;
-		UserEntity mockUser = mock(UserEntity.class);
+		UserEntity user = mock(UserEntity.class);
+		PolicyEntity essential = essentialPolicy(1L, 2);
+		UserPolicyCheckHistory history = UserPolicyCheckHistory.of(true, user, essential, LocalDateTime.now());
+		List<PolicyCheckRequest> policyChecks = List.of(new PolicyCheckRequest(essential.getId(), false));
 
-		PolicyEntity policy1 = mock(PolicyEntity.class);
-		when(policy1.getId()).thenReturn(1L);
-		when(policy1.getPolicyType()).thenReturn(PolicyType.ESSENTIAL);
-		when(policy1.getTitle()).thenReturn("서비스 이용약관");
-
-		List<PolicyCheckRequest> policyChecks = List.of(
-			new PolicyCheckRequest(1L, false) // 필수 정책 거부
-		);
-
-		when(userRepository.findById(userId)).thenReturn(java.util.Optional.of(mockUser));
-		when(policyRepository.findAllById(anyList())).thenReturn(List.of(policy1));
+		when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+		when(policyRepository.findAllById(any())).thenReturn(List.of(essential));
+		when(policyReader.findLatestPolicies(PolicyTiming.SIGN_UP)).thenReturn(List.of(PolicyDto.from(essential)));
+		when(userPolicyCheckHistoryRepository.findAllByUserId(userId)).thenReturn(List.of(history));
 
 		// when & then
 		assertThatThrownBy(() -> policyService.checkPolicies(userId, policyChecks))
 			.isInstanceOf(PolicyException.class)
-			.hasMessageContaining("필수 정책에 동의하지 않았습니다");
-
+			.hasMessageContaining(essential.getTitle());
+		assertThat(history.getIsChecked()).isTrue();
 		verify(userPolicyCheckHistoryRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	@DisplayName("정책 체크 - 최신 필수 정책을 누락하면 거부")
+	void checkPolicies_MissingEssential_ThrowsException() {
+		// given
+		Long userId = 1L;
+		PolicyEntity essential = essentialPolicy(1L, 2);
+		PolicyEntity optional = optionalPolicy(2L);
+		List<PolicyCheckRequest> policyChecks = List.of(new PolicyCheckRequest(optional.getId(), false));
+
+		when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(mock(UserEntity.class)));
+		when(policyRepository.findAllById(any())).thenReturn(List.of(optional));
+		when(policyReader.findLatestPolicies(PolicyTiming.SIGN_UP)).thenReturn(List.of(PolicyDto.from(essential)));
+
+		// when & then
+		assertThatThrownBy(() -> policyService.checkPolicies(userId, policyChecks))
+			.isInstanceOf(PolicyException.class)
+			.hasMessageContaining(essential.getTitle());
+		verify(userPolicyCheckHistoryRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	@DisplayName("정책 체크 - 이전 버전의 요청과 동의 이력으로 최신 필수 정책을 대체할 수 없음")
+	void checkPolicies_StaleEssential_ThrowsException() {
+		// given
+		Long userId = 1L;
+		UserEntity user = mock(UserEntity.class);
+		PolicyEntity stale = essentialPolicy(1L, 1);
+		PolicyEntity latest = essentialPolicy(2L, 2);
+		UserPolicyCheckHistory history = UserPolicyCheckHistory.of(true, user, stale, LocalDateTime.now());
+		List<PolicyCheckRequest> policyChecks = List.of(new PolicyCheckRequest(stale.getId(), true));
+
+		when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+		when(policyRepository.findAllById(any())).thenReturn(List.of(stale));
+		when(policyReader.findLatestPolicies(PolicyTiming.SIGN_UP)).thenReturn(List.of(PolicyDto.from(latest)));
+		when(userPolicyCheckHistoryRepository.findAllByUserId(userId)).thenReturn(List.of(history));
+
+		// when & then
+		assertThatThrownBy(() -> policyService.checkPolicies(userId, policyChecks))
+			.isInstanceOf(PolicyException.class)
+			.hasMessageContaining(latest.getTitle());
+		verify(userPolicyCheckHistoryRepository, never()).saveAll(anyList());
+	}
+
+	@Test
+	@DisplayName("정책 체크 - 최신 필수 정책의 저장된 미동의로는 요건을 충족할 수 없음")
+	void checkPolicies_PreviouslyRejectedEssential_ThrowsException() {
+		// given
+		Long userId = 1L;
+		UserEntity user = mock(UserEntity.class);
+		PolicyEntity essential = essentialPolicy(1L, 2);
+		PolicyEntity optional = optionalPolicy(2L);
+		UserPolicyCheckHistory history = UserPolicyCheckHistory.of(false, user, essential, LocalDateTime.now());
+		List<PolicyCheckRequest> policyChecks = List.of(new PolicyCheckRequest(optional.getId(), false));
+
+		when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.of(user));
+		when(policyRepository.findAllById(any())).thenReturn(List.of(optional));
+		when(policyReader.findLatestPolicies(PolicyTiming.SIGN_UP)).thenReturn(List.of(PolicyDto.from(essential)));
+		when(userPolicyCheckHistoryRepository.findAllByUserId(userId)).thenReturn(List.of(history));
+
+		// when & then
+		assertThatThrownBy(() -> policyService.checkPolicies(userId, policyChecks))
+			.isInstanceOf(PolicyException.class)
+			.hasMessageContaining(essential.getTitle());
+		verify(userPolicyCheckHistoryRepository, never()).saveAll(anyList());
+	}
+
+	@ParameterizedTest
+	@MethodSource("malformedPolicyChecks")
+	@DisplayName("정책 체크 - 누락되거나 중복된 요청 항목 거부")
+	void checkPolicies_MalformedChecks_ThrowsException(List<PolicyCheckRequest> policyChecks, String message) {
+		// when & then
+		assertThatThrownBy(() -> policyService.checkPolicies(1L, policyChecks))
+			.isInstanceOf(PolicyException.class)
+			.hasMessageContaining(message);
+
+		verifyNoInteractions(userRepository, policyRepository, userPolicyCheckHistoryRepository);
 	}
 
 	@Test
@@ -276,13 +357,43 @@ class PolicyServiceTest {
 			new PolicyCheckRequest(1L, true)
 		);
 
-		when(userRepository.findById(userId)).thenReturn(java.util.Optional.empty());
+		when(userRepository.findByIdForUpdate(userId)).thenReturn(Optional.empty());
 
 		// when & then
 		assertThatThrownBy(() -> policyService.checkPolicies(userId, policyChecks))
 			.isInstanceOf(EntityNotFoundException.class)
 			.hasMessageContaining("User not found");
 
-		verify(policyRepository, never()).findAllById(anyList());
+		verifyNoInteractions(policyRepository);
+	}
+
+	private static Stream<Arguments> malformedPolicyChecks() {
+		return Stream.of(
+			Arguments.of(null, "정책 목록은 필수입니다"),
+			Arguments.of(Collections.singletonList(null), "정책 ID와 동의 여부는 필수입니다"),
+			Arguments.of(List.of(new PolicyCheckRequest(null, true)), "정책 ID와 동의 여부는 필수입니다"),
+			Arguments.of(List.of(new PolicyCheckRequest(1L, null)), "정책 ID와 동의 여부는 필수입니다"),
+			Arguments.of(List.of(new PolicyCheckRequest(1L, true), new PolicyCheckRequest(1L, false)), "중복된 정책 ID")
+		);
+	}
+
+	private PolicyEntity essentialPolicy(Long id, int version) {
+		return PolicyEntity.builder()
+			.id(id)
+			.code("TERMS_SERVICE")
+			.version(version)
+			.title("서비스 이용약관")
+			.policyType(PolicyType.ESSENTIAL)
+			.timing(PolicyTiming.SIGN_UP)
+			.build();
+	}
+
+	private PolicyEntity optionalPolicy(Long id) {
+		return PolicyEntity.builder()
+			.id(id)
+			.title("마케팅 수신 동의")
+			.policyType(PolicyType.OPTIONAL)
+			.timing(PolicyTiming.SIGN_UP)
+			.build();
 	}
 }

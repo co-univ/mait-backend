@@ -1,8 +1,12 @@
 package com.coniv.mait.web.user.controller;
 
+import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +31,8 @@ import com.coniv.mait.domain.user.repository.UserPolicyCheckHistoryRepository;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
 import com.coniv.mait.login.WithCustomUser;
 import com.coniv.mait.web.integration.BaseIntegrationTest;
+import com.coniv.mait.web.user.dto.CheckPoliciesApiRequest;
+import com.coniv.mait.web.user.dto.PolicyCheckRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import jakarta.servlet.FilterChain;
@@ -240,6 +246,71 @@ public class PolicyApiIntegrationTest extends BaseIntegrationTest {
 			.andExpect(jsonPath("$.isSuccess").value(true))
 			.andExpect(jsonPath("$.data").isArray())
 			.andExpect(jsonPath("$.data.length()").value(0));
+	}
+
+	@Test
+	@WithCustomUser(email = "test@example.com", name = "테스트유저")
+	@DisplayName("정책 동의 API - 최신 필수 약관 동의 후 선택 약관을 저장하고 변경")
+	void checkPolicies_WithExistingEssentialAgreement_StoresOneResponsePerPolicy() throws Exception {
+		// given
+		UserEntity user = userEntityRepository.findByEmail("test@example.com").orElseThrow();
+		PolicyEntity essential = policyEntityRepository.save(PolicyEntity.builder()
+			.title("서비스 이용약관")
+			.policyType(PolicyType.ESSENTIAL)
+			.category(PolicyCategory.TERMS_OF_SERVICE)
+			.timing(PolicyTiming.SIGN_UP)
+			.code("TERMS_SERVICE")
+			.version(2)
+			.content("서비스 이용약관 내용")
+			.build());
+		PolicyEntity optional = policyEntityRepository.save(PolicyEntity.builder()
+			.title("마케팅 수신 동의")
+			.policyType(PolicyType.OPTIONAL)
+			.category(PolicyCategory.MARKETING)
+			.timing(PolicyTiming.SIGN_UP)
+			.code("MARKETING_AGREE")
+			.version(1)
+			.content("마케팅 수신 동의 내용")
+			.build());
+		UserPolicyCheckHistory accepted = userPolicyCheckHistoryRepository.save(
+			UserPolicyCheckHistory.of(true, user, essential, LocalDateTime.of(2026, 12, 1, 11, 30)));
+		CheckPoliciesApiRequest decline = new CheckPoliciesApiRequest(
+			List.of(new PolicyCheckRequest(optional.getId(), false)));
+		CheckPoliciesApiRequest agree = new CheckPoliciesApiRequest(
+			List.of(new PolicyCheckRequest(optional.getId(), true)));
+
+		// when
+		checkPolicies(decline);
+		UserPolicyCheckHistory firstResponse = userPolicyCheckHistoryRepository.findAllByUserId(user.getId()).stream()
+			.filter(history -> history.getPolicy().getId().equals(optional.getId()))
+			.findFirst()
+			.orElseThrow();
+		LocalDateTime firstCheckTime = firstResponse.getCheckTime();
+		assertThat(firstResponse.getIsChecked()).isFalse();
+
+		checkPolicies(decline);
+		assertThat(firstResponse.getCheckTime()).isEqualTo(firstCheckTime);
+
+		checkPolicies(agree);
+		userPolicyCheckHistoryRepository.flush();
+
+		// then
+		assertThat(userPolicyCheckHistoryRepository.findAllByUserId(user.getId()))
+			.extracting(UserPolicyCheckHistory::getId, history -> history.getPolicy().getId(),
+				UserPolicyCheckHistory::getIsChecked)
+			.containsExactlyInAnyOrder(
+				tuple(accepted.getId(), essential.getId(), true),
+				tuple(firstResponse.getId(), optional.getId(), true)
+			);
+	}
+
+	private void checkPolicies(CheckPoliciesApiRequest request) throws Exception {
+		mockMvc.perform(post("/api/v1/policies/check")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request))
+				.with(csrf()))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.isSuccess").value(true));
 	}
 }
 
