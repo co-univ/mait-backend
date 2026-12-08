@@ -1,11 +1,13 @@
 package com.coniv.mait.web.user.controller;
 
+import static com.coniv.mait.global.auth.jwt.constant.TokenConstants.*;
 import static org.assertj.core.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,10 +15,17 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.coniv.mait.domain.auth.dto.OauthPendingPayload;
 import com.coniv.mait.domain.team.entity.TeamEntity;
@@ -32,7 +41,14 @@ import com.coniv.mait.domain.user.enums.PolicyTiming;
 import com.coniv.mait.domain.user.enums.PolicyType;
 import com.coniv.mait.domain.user.repository.PolicyEntityRepository;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
+import com.coniv.mait.domain.user.repository.UserPolicyCheckHistoryRepository;
+import com.coniv.mait.domain.user.service.PolicyService;
+import com.coniv.mait.domain.user.service.UserService;
+import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
+import com.coniv.mait.global.auth.jwt.RefreshToken;
+import com.coniv.mait.global.auth.jwt.Token;
 import com.coniv.mait.global.auth.jwt.cache.OauthPendingRedisRepository;
+import com.coniv.mait.global.auth.jwt.repository.RefreshTokenRepository;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
 import com.coniv.mait.login.WithCustomUser;
 import com.coniv.mait.web.integration.BaseIntegrationTest;
@@ -46,6 +62,7 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.Cookie;
 
+@TestPropertySource(properties = "spring.datasource.url=jdbc:h2:mem:signup_api;MODE=MySQL;DATABASE_TO_UPPER=false")
 public class UserApiIntegrationTest extends BaseIntegrationTest {
 
 	@Autowired
@@ -72,9 +89,39 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 	@Autowired
 	private OauthPendingRedisRepository oauthPendingRedisRepository;
 
+	@Autowired
+	private UserPolicyCheckHistoryRepository userPolicyCheckHistoryRepository;
+
+	@Autowired
+	private UserService userService;
+
+	@Autowired
+	private JwtTokenProvider jwtTokenProvider;
+
+	@MockitoSpyBean
+	private PolicyService policyService;
+
+	@MockitoSpyBean
+	private RefreshTokenRepository refreshTokenRepository;
+
+	private SignupFixture signupFixture;
+
 	@AfterEach
-	void clear() {
-		userEntityRepository.deleteAll();
+	void clearSignup() {
+		if (signupFixture == null) {
+			return;
+		}
+
+		oauthPendingRedisRepository.deleteByKey(signupFixture.token());
+		userEntityRepository.findByProviderId(signupFixture.providerId()).ifPresent(user -> {
+			refreshTokenRepository.deleteById(user.getId());
+			userPolicyCheckHistoryRepository.deleteAll(userPolicyCheckHistoryRepository.findAllByUserId(user.getId()));
+			List<TeamUserEntity> memberships = teamUserEntityRepository.findAllByUserFetchJoinActiveTeam(user);
+			teamUserEntityRepository.deleteAll(memberships);
+			teamEntityRepository.deleteAll(memberships.stream().map(TeamUserEntity::getTeam).toList());
+			userEntityRepository.delete(user);
+		});
+		policyEntityRepository.deleteById(signupFixture.policyId());
 	}
 
 	@BeforeEach
@@ -143,47 +190,129 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 	}
 
 	@Test
-	@Transactional
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
 	@DisplayName("회원가입 API 통합 테스트 - 가입 완료 시 개인 워크스페이스가 함께 생성된다")
 	void signup_Success_CreatesPersonalWorkspace() throws Exception {
 		// given
-		PolicyEntity policy = PolicyEntity.builder()
-			.title("서비스 이용약관")
-			.policyType(PolicyType.ESSENTIAL)
-			.category(PolicyCategory.TERMS_OF_SERVICE)
-			.timing(PolicyTiming.SIGN_UP)
-			.code("TERMS_SERVICE")
-			.version(1)
-			.content("내용")
-			.build();
-		policyEntityRepository.save(policy);
-
-		String signupToken = "test-signup-token";
-		OauthPendingPayload payload = OauthPendingPayload.builder()
-			.provider("google")
-			.providerId("provider-id-123")
-			.email("newuser@example.com")
-			.name("신규유저")
-			.build();
-		oauthPendingRedisRepository.save(signupToken, objectMapper.writeValueAsString(payload));
-
-		SignUpApiRequest request = new SignUpApiRequest(
-			"신규닉네임",
-			List.of(new PolicyCheckRequest(policy.getId(), true))
-		);
+		signupFixture = prepareSignup();
+		SignUpApiRequest request = new SignUpApiRequest("신규닉네임", signupFixture.policyChecks());
 
 		// when
 		mockMvc.perform(post("/api/v1/users/sign-up")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request))
-				.cookie(new Cookie("OAUTH_SIGNUP_KEY", signupToken))
+				.cookie(new Cookie("OAUTH_SIGNUP_KEY", signupFixture.token()))
 				.with(csrf()))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.isSuccess").value(true));
 
 		// then
-		UserEntity savedUser = userEntityRepository.findByEmail("newuser@example.com").orElseThrow();
-		assertThat(savedUser.getNickname()).isEqualTo("신규닉네임");
+		UserEntity savedUser = assertSignupSaved("신규닉네임");
+		assertThat(refreshTokenRepository.findById(savedUser.getId())).isPresent();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isEmpty();
+	}
+
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	@DisplayName("가입 DB 커밋에 실패하면 가입 토큰이 남고 같은 요청을 다시 처리할 수 있다")
+	void signup_CommitFailure_RetriesWithoutOrphanRefreshToken() throws Exception {
+		// given
+		signupFixture = prepareSignup();
+		List<PolicyCheckRequest> policyChecks = signupFixture.policyChecks();
+		long teamCount = teamEntityRepository.count();
+		long membershipCount = teamUserEntityRepository.count();
+		long policyHistoryCount = userPolicyCheckHistoryRepository.count();
+		Mockito.doAnswer(invocation -> {
+			Object checkTime = invocation.callRealMethod();
+			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+				@Override
+				public void beforeCommit(boolean readOnly) {
+					throw new DataIntegrityViolationException("가입 DB 커밋 실패 테스트");
+				}
+			});
+			return checkTime;
+		}).when(policyService).checkPolicies(Mockito.anyLong(), Mockito.eq(policyChecks));
+
+		// when
+		assertThatThrownBy(() -> userService.signup(signupFixture.token(), "신규닉네임", policyChecks))
+			.isInstanceOf(DataIntegrityViolationException.class);
+
+		// then
+		assertThat(userEntityRepository.findByProviderId(signupFixture.providerId())).isEmpty();
+		assertThat(teamEntityRepository.count()).isEqualTo(teamCount);
+		assertThat(teamUserEntityRepository.count()).isEqualTo(membershipCount);
+		assertThat(userPolicyCheckHistoryRepository.count()).isEqualTo(policyHistoryCount);
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
+		Mockito.verify(refreshTokenRepository, Mockito.never()).save(Mockito.any(RefreshToken.class));
+
+		Mockito.reset(policyService);
+		Token retried = userService.signup(signupFixture.token(), "신규닉네임", policyChecks);
+		UserEntity savedUser = assertSignupSaved("신규닉네임");
+		assertIssuedTokens(retried, savedUser.getId());
+	}
+
+	@Test
+	@Transactional(propagation = Propagation.NOT_SUPPORTED)
+	@DisplayName("가입 커밋 후 Redis 저장 실패를 재시도해도 가입 DB 데이터가 중복 생성되지 않는다")
+	void signup_RefreshSaveFailure_RetryLogsInCommittedUser() throws Exception {
+		// given
+		signupFixture = prepareSignup();
+		List<PolicyCheckRequest> policyChecks = signupFixture.policyChecks();
+		Mockito.doThrow(new RedisConnectionFailureException("리프레시 토큰 저장 실패 테스트"))
+			.when(refreshTokenRepository).save(Mockito.any(RefreshToken.class));
+
+		// when
+		var signup = post("/api/v1/users/sign-up")
+			.contentType(MediaType.APPLICATION_JSON)
+			.content(objectMapper.writeValueAsString(new SignUpApiRequest("신규닉네임", policyChecks)))
+			.cookie(new Cookie("OAUTH_SIGNUP_KEY", signupFixture.token()))
+			.with(csrf());
+		mockMvc.perform(signup)
+			.andExpect(status().isInternalServerError());
+
+		// then
+		UserEntity committedUser = assertSignupSaved("신규닉네임");
+		assertThat(refreshTokenRepository.findById(committedUser.getId())).isEmpty();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isPresent();
+
+		Mockito.reset(refreshTokenRepository);
+		String accessToken = mockMvc.perform(signup)
+			.andExpect(status().isOk())
+			.andReturn().getResponse().getHeader(ACCESS_TOKEN);
+		assertThat(assertSignupSaved("신규닉네임").getId()).isEqualTo(committedUser.getId());
+		assertThat(jwtTokenProvider.getUserId(accessToken)).isEqualTo(committedUser.getId());
+		assertThat(refreshTokenRepository.findById(committedUser.getId())).isPresent();
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isEmpty();
+	}
+
+	private SignupFixture prepareSignup() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		PolicyEntity policy = PolicyEntity.builder()
+			.title("서비스 이용약관")
+			.policyType(PolicyType.ESSENTIAL)
+			.category(PolicyCategory.TERMS_OF_SERVICE)
+			.timing(PolicyTiming.SIGN_UP)
+			.code("TERMS_SERVICE_" + suffix)
+			.version(1)
+			.content("내용")
+			.build();
+		Long policyId = policyEntityRepository.save(policy).getId();
+
+		String signupToken = UUID.randomUUID().toString();
+		String providerId = "google_" + suffix;
+		OauthPendingPayload payload = OauthPendingPayload.builder()
+			.provider("google")
+			.providerId(providerId)
+			.email(suffix + "@example.com")
+			.name("신규유저")
+			.build();
+		oauthPendingRedisRepository.save(signupToken, payload);
+		return new SignupFixture(signupToken, providerId, policyId);
+	}
+
+	private UserEntity assertSignupSaved(String nickname) {
+		UserEntity savedUser = userEntityRepository.findByProviderId(signupFixture.providerId()).orElseThrow();
+		assertThat(savedUser.getNickname()).isEqualTo(nickname);
 
 		List<TeamUserEntity> joinedTeams = teamUserEntityRepository.findAllByUserFetchJoinActiveTeam(savedUser);
 		assertThat(joinedTeams).hasSize(1);
@@ -197,5 +326,21 @@ public class UserApiIntegrationTest extends BaseIntegrationTest {
 		assertThat(personalTeam.getName()).isEqualTo(savedUser.getNickname() + "의 워크스페이스");
 
 		assertThat(teamEntityRepository.findById(personalTeam.getId())).isPresent();
+		assertThat(userPolicyCheckHistoryRepository.findAllByUserId(savedUser.getId())).hasSize(1);
+		return savedUser;
+	}
+
+	private void assertIssuedTokens(Token token, Long userId) {
+		assertThat(jwtTokenProvider.getUserId(token.accessToken())).isEqualTo(userId);
+		assertThat(refreshTokenRepository.findById(userId).orElseThrow().getRefreshToken())
+			.isEqualTo(token.refreshToken());
+		assertThat(oauthPendingRedisRepository.findByKey(signupFixture.token())).isEmpty();
+	}
+
+	private record SignupFixture(String token, String providerId, Long policyId) {
+
+		List<PolicyCheckRequest> policyChecks() {
+			return List.of(new PolicyCheckRequest(policyId, true));
+		}
 	}
 }
