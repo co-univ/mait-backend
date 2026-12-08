@@ -24,8 +24,8 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class JwtTokenProvider {
 
-	private static final String USER_ID_CLAIM = "id";
-	private static final String TOKEN_TYPE_CLAIM = "type";
+	static final String USER_ID_CLAIM = "id";
+	static final String TOKEN_TYPE_CLAIM = "type";
 
 	@Value("${jwt.secretKey}")
 	String secretKey;
@@ -37,9 +37,10 @@ public class JwtTokenProvider {
 	Long refreshExpiration;
 
 	private final BlackListRepository blackListRepository;
+	private final JwtClaimsReader jwtClaimsReader;
 
 	public long getExpirationMillis(String token) {
-		return parseClaims(token).getExpiration().getTime();
+		return jwtClaimsReader.readExpirationMillis(token);
 	}
 
 	public Token createToken(final Long userId) {
@@ -98,10 +99,6 @@ public class JwtTokenProvider {
 	}
 
 	private Claims parseClaims(final String token) {
-		return Jwts.parserBuilder()
-			.setSigningKey(Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8)))
-			.build()
-			.parseClaimsJws(token)
-			.getBody();
+		return jwtClaimsReader.parse(token);
 	}
 }

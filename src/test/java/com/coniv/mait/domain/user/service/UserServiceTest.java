@@ -146,7 +146,7 @@ class UserServiceTest {
 		ArgumentCaptor<RefreshToken> refreshTokenCaptor = ArgumentCaptor.forClass(RefreshToken.class);
 		tokenOrder.verify(signupUserWriter).createOrFind(payload, nickname, List.of());
 		tokenOrder.verify(jwtTokenProvider).createToken(userId);
-		tokenOrder.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
+		tokenOrder.verify(refreshTokenRepository).saveUntilExpiration(refreshTokenCaptor.capture());
 		tokenOrder.verify(oauthPendingRedisRepository).deleteByKey(signupToken);
 		assertThat(refreshTokenCaptor.getValue().getId()).isEqualTo(userId);
 		assertThat(refreshTokenCaptor.getValue().getRefreshToken()).isEqualTo(expectedToken.refreshToken());
