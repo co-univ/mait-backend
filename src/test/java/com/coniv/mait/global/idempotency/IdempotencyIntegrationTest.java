@@ -1,4 +1,4 @@
-package com.coniv.mait.global.interceptor.idempotency;
+package com.coniv.mait.global.idempotency;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.BDDMockito.*;
@@ -6,10 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -93,6 +90,9 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 	private AnswerSubmitRecordEntityRepository submissions;
 
 	@Autowired
+	private IdempotencyRecordRepository idempotencyRecords;
+
+	@Autowired
 	private TransactionTemplate transactions;
 
 	@Autowired
@@ -124,6 +124,7 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 	@AfterEach
 	void tearDown() throws Exception {
 		transactions.executeWithoutResult(status -> {
+			idempotencyRecords.deleteAll();
 			submissions.deleteAllByQuestionIdIn(List.of(fixture.questionId()));
 			participants.deleteById(fixture.participantId());
 			questions.deleteById(fixture.questionId());
@@ -131,8 +132,7 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 			memberships.deleteById(fixture.membershipId());
 			teams.deleteById(fixture.teamId());
 		});
-		String scope = fixture.userId() + ":" + digest(path()) + ":" + digest(clientKey);
-		redis.delete(List.of("$Idempotency:v2:" + scope, QuestionRedisKeys.submitOrder(fixture.questionId()),
+		redis.delete(List.of(QuestionRedisKeys.submitOrder(fixture.questionId()),
 			QuestionRedisKeys.submitFirstTime(fixture.questionId())));
 	}
 
@@ -270,11 +270,6 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 
 	private String path() {
 		return "/api/v1/question-sets/" + fixture.questionSetId() + "/questions/" + fixture.questionId() + "/submit";
-	}
-
-	private String digest(String value) throws Exception {
-		return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-			.digest(value.getBytes(StandardCharsets.UTF_8)));
 	}
 
 	private record Fixture(Long userId, Long teamId, Long membershipId, Long questionSetId, Long participantId,

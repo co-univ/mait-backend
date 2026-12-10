@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.coniv.mait.domain.solve.service.QuestionAnswerSubmitService;
 import com.coniv.mait.domain.solve.service.QuestionScorerService;
 import com.coniv.mait.global.auth.model.MaitUser;
+import com.coniv.mait.global.idempotency.Idempotent;
 import com.coniv.mait.global.response.ApiResponse;
 import com.coniv.mait.web.solve.dto.QuestionAnswerSubmitApiRequest;
 import com.coniv.mait.web.solve.dto.QuestionAnswerSubmitApiResponse;
@@ -36,6 +37,7 @@ public class QuestionAnswerSubmitController {
 	private final QuestionScorerService questionScorerService;
 
 	@Operation(summary = "문제 풀이 정답 제출 API")
+	@Idempotent
 	@PostMapping("/submit")
 	public ResponseEntity<ApiResponse<QuestionAnswerSubmitApiResponse>> submitAnswer(
 		@Valid @RequestBody QuestionAnswerSubmitApiRequest request,

@@ -21,7 +21,6 @@ import com.coniv.mait.domain.statistic.service.QuestionAnswerStatisticService;
 import com.coniv.mait.domain.statistic.service.dto.QuestionAnswerDistributionDto;
 import com.coniv.mait.domain.statistic.service.dto.SubmittedAnswerGroupDto;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 
 @WebMvcTest(controllers = QuestionStatisticAdminController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -35,9 +34,6 @@ class QuestionStatisticAdminControllerTest {
 
 	@MockitoBean
 	private QuestionAnswerStatisticService questionAnswerStatisticService;
-
-	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
 
 	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;

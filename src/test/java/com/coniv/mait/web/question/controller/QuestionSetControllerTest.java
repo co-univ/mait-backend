@@ -46,7 +46,6 @@ import com.coniv.mait.domain.solve.service.StudyModeService;
 import com.coniv.mait.domain.user.exception.UserRoleException;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.coniv.mait.web.question.dto.CopyQuestionSetApiRequest;
 import com.coniv.mait.web.question.dto.CreateQuestionSetApiRequest;
 import com.coniv.mait.web.question.dto.QuestionSetGroup;
@@ -88,15 +87,10 @@ class QuestionSetControllerTest {
 	private ObjectMapper objectMapper;
 
 	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
-
-	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
 
 	@BeforeEach
 	void setUp() throws Exception {
-		when(idempotencyInterceptor.preHandle(any(), any(), any())).thenReturn(true);
-
 		MaitUser user = MaitUser.builder().id(USER_ID).build();
 		var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
 		var context = SecurityContextHolder.createEmptyContext();

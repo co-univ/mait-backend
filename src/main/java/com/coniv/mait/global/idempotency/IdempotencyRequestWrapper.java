@@ -1,4 +1,4 @@
-package com.coniv.mait.global.interceptor.idempotency;
+package com.coniv.mait.global.idempotency;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;

@@ -26,7 +26,6 @@ import com.coniv.mait.domain.user.service.PolicyService;
 import com.coniv.mait.domain.user.service.dto.PolicyDto;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @WebMvcTest(controllers = PolicyController.class)
@@ -45,15 +44,10 @@ class PolicyControllerTest {
 	private ObjectMapper objectMapper;
 
 	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
-
-	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
 
 	@BeforeEach
 	void setUp() throws Exception {
-		when(idempotencyInterceptor.preHandle(any(), any(), any())).thenReturn(true);
-
 		MaitUser user = MaitUser.builder().id(USER_ID).build();
 		var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
 		var context = SecurityContextHolder.createEmptyContext();

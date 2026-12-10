@@ -25,7 +25,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.coniv.mait.domain.solve.service.QuestionSolvingManageService;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 
 @WebMvcTest(controllers = QuestionSolvingManageController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -41,9 +40,6 @@ class QuestionSolvingManageControllerTest {
 
 	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
-
-	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
 
 	@BeforeEach
 	void setUp() {

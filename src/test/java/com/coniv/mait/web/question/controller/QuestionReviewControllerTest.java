@@ -35,7 +35,6 @@ import com.coniv.mait.domain.question.service.dto.MultipleQuestionDto;
 import com.coniv.mait.domain.question.service.dto.ReviewAnswerCheckResult;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.coniv.mait.web.question.dto.LastViewedQuestionApiRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -55,17 +54,12 @@ class QuestionReviewControllerTest {
 	private ObjectMapper objectMapper;
 
 	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
-
-	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
 
 	private Authentication authentication;
 
 	@BeforeEach
 	void setUp() throws Exception {
-		when(idempotencyInterceptor.preHandle(any(), any(), any())).thenReturn(true);
-
 		MaitUser user = MaitUser.builder().id(USER_ID).build();
 		authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
 

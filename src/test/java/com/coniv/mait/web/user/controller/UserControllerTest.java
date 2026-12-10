@@ -25,7 +25,6 @@ import com.coniv.mait.domain.user.service.dto.UserDto;
 import com.coniv.mait.global.auth.cookie.CookieFactory;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.coniv.mait.web.user.dto.UpdateNicknameRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -45,9 +44,6 @@ class UserControllerTest {
 	private ObjectMapper objectMapper;
 
 	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
-
-	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
 
 	@MockitoBean
@@ -55,8 +51,6 @@ class UserControllerTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		when(idempotencyInterceptor.preHandle(any(), any(), any())).thenReturn(true);
-
 		MaitUser user = MaitUser.builder().id(USER_ID).build();
 		var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
 		var context = SecurityContextHolder.createEmptyContext();

@@ -36,7 +36,6 @@ import com.coniv.mait.domain.question.service.dto.ShortQuestionDto;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.exception.custom.ResourceNotBelongException;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.coniv.mait.web.question.dto.CreateDefaultQuestionApiRequest;
 import com.coniv.mait.web.question.dto.CreateFillBlankQuestionApiRequest;
 import com.coniv.mait.web.question.dto.CreateMultipleQuestionApiRequest;
@@ -67,9 +66,6 @@ class QuestionControllerTest {
 	private ObjectMapper objectMapper;
 
 	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
-
-	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
 
 	@MockitoBean
@@ -77,8 +73,6 @@ class QuestionControllerTest {
 
 	@BeforeEach
 	void setUp() throws Exception {
-		when(idempotencyInterceptor.preHandle(any(), any(), any())).thenReturn(true);
-
 		MaitUser user = MaitUser.builder().id(USER_ID).build();
 		var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
 		var context = SecurityContextHolder.createEmptyContext();

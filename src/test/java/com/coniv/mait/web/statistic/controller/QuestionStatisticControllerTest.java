@@ -18,7 +18,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.coniv.mait.domain.statistic.service.QuestionStatisticService;
 import com.coniv.mait.domain.statistic.service.dto.QuestionStatisticDto;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 
 @WebMvcTest(controllers = QuestionStatisticController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -29,9 +28,6 @@ class QuestionStatisticControllerTest {
 
 	@MockitoBean
 	private QuestionStatisticService questionStatisticService;
-
-	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
 
 	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
