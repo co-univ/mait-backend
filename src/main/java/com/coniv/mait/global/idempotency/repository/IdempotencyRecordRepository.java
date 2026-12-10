@@ -21,24 +21,26 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
 		set r.executionId = :executionId, r.leaseUntil = :leaseUntil, r.modifiedAt = :now
 		where r.id = :id
 			and r.executionId = :expiredExecutionId
-			and r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.PROCESSING
+			and r.status = :expectedStatus
 			and r.leaseUntil < :now
 		""")
 	int takeOverExpired(@Param("id") Long id, @Param("expiredExecutionId") String expiredExecutionId,
-		@Param("executionId") String executionId, @Param("leaseUntil") LocalDateTime leaseUntil,
-		@Param("now") LocalDateTime now);
+		@Param("expectedStatus") IdempotencyStatus expectedStatus, @Param("executionId") String executionId,
+		@Param("leaseUntil") LocalDateTime leaseUntil, @Param("now") LocalDateTime now);
 
 	@Modifying(flushAutomatically = true)
 	@Query("""
 		update IdempotencyRecordEntity r
-		set r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.COMPLETED,
+		set r.status = :completedStatus,
 			r.responseStatus = :responseStatus, r.responseBody = :responseBody, r.modifiedAt = :now
 		where r.id = :id
 			and r.executionId = :executionId
-			and r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.PROCESSING
+			and r.status = :expectedStatus
 		""")
 	int complete(@Param("id") Long id, @Param("executionId") String executionId,
-		@Param("responseStatus") int responseStatus, @Param("responseBody") String responseBody,
+		@Param("expectedStatus") IdempotencyStatus expectedStatus,
+		@Param("completedStatus") IdempotencyStatus completedStatus, @Param("responseStatus") int responseStatus,
+		@Param("responseBody") String responseBody,
 		@Param("now") LocalDateTime now);
 
 	@Modifying(flushAutomatically = true)
@@ -46,9 +48,10 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
 		delete from IdempotencyRecordEntity r
 		where r.id = :id
 			and r.executionId = :executionId
-			and r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.PROCESSING
+			and r.status = :expectedStatus
 		""")
-	int release(@Param("id") Long id, @Param("executionId") String executionId);
+	int release(@Param("id") Long id, @Param("executionId") String executionId,
+		@Param("expectedStatus") IdempotencyStatus expectedStatus);
 
 	@Modifying
 	@Query("delete from IdempotencyRecordEntity r where r.modifiedAt < :threshold")

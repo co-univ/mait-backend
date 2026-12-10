@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.coniv.mait.global.idempotency.dto.IdempotencyExecution;
 import com.coniv.mait.global.idempotency.dto.IdempotencyRequest;
 import com.coniv.mait.global.idempotency.entity.IdempotencyRecordEntity;
+import com.coniv.mait.global.idempotency.enums.IdempotencyStatus;
 import com.coniv.mait.global.idempotency.repository.IdempotencyRecordRepository;
 
 /**
@@ -64,7 +65,8 @@ public class IdempotencyRecordStore {
 		String executionId = UUID.randomUUID().toString();
 		LocalDateTime now = LocalDateTime.now();
 		Integer updated = newTransaction.execute(status -> idempotencyRecordRepository.takeOverExpired(
-			expired.getId(), expired.getExecutionId(), executionId, now.plus(PROCESSING_LEASE), now));
+			expired.getId(), expired.getExecutionId(), IdempotencyStatus.PROCESSING, executionId,
+			now.plus(PROCESSING_LEASE), now));
 		if (updated == null || updated == 0) {
 			return Optional.empty();
 		}
@@ -77,12 +79,14 @@ public class IdempotencyRecordStore {
 	 */
 	public boolean complete(IdempotencyExecution execution, int responseStatus, String responseBody) {
 		int updated = idempotencyRecordRepository.complete(execution.recordId(), execution.executionId(),
-			responseStatus, responseBody, LocalDateTime.now());
+			IdempotencyStatus.PROCESSING, IdempotencyStatus.COMPLETED, responseStatus, responseBody,
+			LocalDateTime.now());
 		return updated == 1;
 	}
 
 	public void release(IdempotencyExecution execution) {
 		newTransaction.executeWithoutResult(
-			status -> idempotencyRecordRepository.release(execution.recordId(), execution.executionId()));
+			status -> idempotencyRecordRepository.release(execution.recordId(), execution.executionId(),
+				IdempotencyStatus.PROCESSING));
 	}
 }

@@ -66,7 +66,7 @@ public class IdempotencyAspect {
 		this.objectMapper = objectMapper;
 	}
 
-	@Around("@annotation(com.coniv.mait.global.idempotency.Idempotent)")
+	@Around("@annotation(Idempotent)")
 	public Object handle(ProceedingJoinPoint joinPoint) throws Throwable {
 		HttpServletRequest request = currentRequest();
 		String clientKey = request.getHeader(IDEMPOTENCY_HEADER);
