@@ -1,4 +1,4 @@
-package com.coniv.mait.global.interceptor.idempotency;
+package com.coniv.mait.global.idempotency;
 
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.BDDMockito.*;
@@ -6,10 +6,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -33,22 +31,27 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.coniv.mait.domain.question.entity.MultipleChoiceEntity;
 import com.coniv.mait.domain.question.entity.MultipleQuestionEntity;
 import com.coniv.mait.domain.question.entity.QuestionSetEntity;
 import com.coniv.mait.domain.question.entity.QuestionSetParticipantEntity;
 import com.coniv.mait.domain.question.enums.ParticipantStatus;
 import com.coniv.mait.domain.question.enums.QuestionStatusType;
+import com.coniv.mait.domain.question.repository.MultipleChoiceEntityRepository;
 import com.coniv.mait.domain.question.repository.QuestionEntityRepository;
 import com.coniv.mait.domain.question.repository.QuestionSetEntityRepository;
 import com.coniv.mait.domain.question.repository.QuestionSetParticipantRepository;
 import com.coniv.mait.domain.question.service.component.QuestionRedisKeys;
 import com.coniv.mait.domain.solve.entity.AnswerSubmitRecordEntity;
 import com.coniv.mait.domain.solve.repository.AnswerSubmitRecordEntityRepository;
+import com.coniv.mait.domain.solve.repository.QuestionScorerEntityRepository;
 import com.coniv.mait.domain.team.entity.TeamEntity;
 import com.coniv.mait.domain.team.entity.TeamUserEntity;
 import com.coniv.mait.domain.team.repository.TeamEntityRepository;
@@ -57,6 +60,10 @@ import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.model.MaitUser;
+import com.coniv.mait.global.idempotency.dto.IdempotencyRequest;
+import com.coniv.mait.global.idempotency.entity.IdempotencyRecordEntity;
+import com.coniv.mait.global.idempotency.repository.IdempotencyRecordRepository;
+import com.coniv.mait.global.util.HashUtil;
 import com.coniv.mait.login.WithCustomUser;
 import com.coniv.mait.web.integration.BaseIntegrationTest;
 
@@ -93,6 +100,15 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 	private AnswerSubmitRecordEntityRepository submissions;
 
 	@Autowired
+	private MultipleChoiceEntityRepository choices;
+
+	@Autowired
+	private QuestionScorerEntityRepository scorers;
+
+	@Autowired
+	private IdempotencyRecordRepository idempotencyRecords;
+
+	@Autowired
 	private TransactionTemplate transactions;
 
 	@Autowired
@@ -124,15 +140,17 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 	@AfterEach
 	void tearDown() throws Exception {
 		transactions.executeWithoutResult(status -> {
+			idempotencyRecords.deleteAll();
 			submissions.deleteAllByQuestionIdIn(List.of(fixture.questionId()));
+			scorers.findByQuestionId(fixture.questionId()).ifPresent(scorers::delete);
+			choices.deleteBulkAllByQuestionId(fixture.questionId());
 			participants.deleteById(fixture.participantId());
 			questions.deleteById(fixture.questionId());
 			questionSets.deleteById(fixture.questionSetId());
 			memberships.deleteById(fixture.membershipId());
 			teams.deleteById(fixture.teamId());
 		});
-		String scope = fixture.userId() + ":" + digest(path()) + ":" + digest(clientKey);
-		redis.delete(List.of("$Idempotency:v2:" + scope, QuestionRedisKeys.submitOrder(fixture.questionId()),
+		redis.delete(List.of(QuestionRedisKeys.submitOrder(fixture.questionId()),
 			QuestionRedisKeys.submitFirstTime(fixture.questionId())));
 	}
 
@@ -262,6 +280,90 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 		assertThat(submissions.findAllByQuestionId(fixture.questionId())).hasSize(1);
 	}
 
+	@Test
+	@DisplayName("정답 제출 후 같은 키로 재요청하면 이미 정답 처리됨(QS-003) 대신 최초 200 응답을 반환한다")
+	void correctSubmissionReplaysFirstResponse() throws Exception {
+		// given
+		transactions.executeWithoutResult(status -> {
+			MultipleQuestionEntity question = (MultipleQuestionEntity)questions.findById(fixture.questionId())
+				.orElseThrow();
+			choices.save(MultipleChoiceEntity.builder().question(question).number(1).isCorrect(true).build());
+		});
+		// when
+		MvcResult first = submit(body);
+		MvcResult replay = submit(body);
+		// then
+		assertThat(objectMapper.readTree(first.getResponse().getContentAsByteArray()).path("data").path("isCorrect")
+			.asBoolean()).isTrue();
+		assertThat(replay.getResponse().getContentAsByteArray()).isEqualTo(first.getResponse().getContentAsByteArray());
+		assertThat(submissions.findAllByQuestionId(fixture.questionId())).hasSize(1);
+		mockMvc.perform(post(path()).header("Idempotency-Key", "other-" + clientKey)
+				.contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("QS-003"));
+	}
+
+	@Test
+	@DisplayName("다른 실행이 처리 중인 키는 같은 본문이면 409, 다른 본문이면 422로 거절한다")
+	void processingKeyRejected() throws Exception {
+		// given
+		saveProcessingRecord(body, LocalDateTime.now().plusMinutes(1));
+		// when / then
+		mockMvc.perform(post(path()).header("Idempotency-Key", clientKey)
+				.contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("C-005"));
+		mockMvc.perform(post(path()).header("Idempotency-Key", clientKey)
+				.contentType(MediaType.APPLICATION_JSON).content(body.replace("[1]", "[2]")))
+			.andExpect(status().isUnprocessableEntity())
+			.andExpect(jsonPath("$.code").value("C-011"));
+		assertThat(submissions.findAllByQuestionId(fixture.questionId())).isEmpty();
+	}
+
+	@Test
+	@DisplayName("처리 기한이 지난 PROCESSING 기록은 같은 키의 재시도가 이어받아 처리한다")
+	void expiredProcessingRecordIsTakenOver() throws Exception {
+		// given
+		IdempotencyRecordEntity abandoned = saveProcessingRecord(body, LocalDateTime.now().minusSeconds(1));
+		// when
+		submit(body);
+		// then
+		IdempotencyRecordEntity record = idempotencyRecords.findById(abandoned.getId()).orElseThrow();
+		assertThat(record.isCompleted()).isTrue();
+		assertThat(record.getExecutionId()).isNotEqualTo(abandoned.getExecutionId());
+		assertThat(submissions.findAllByQuestionId(fixture.questionId())).hasSize(1);
+	}
+
+	@Test
+	@DisplayName("처리 중 다른 실행에 소유권을 넘겨준 실행은 업무 데이터를 롤백하고 기록을 건드리지 않는다")
+	void executionThatLostOwnershipRollsBack() throws Exception {
+		// given
+		var repositoryAnswer = mockingDetails(submissions).getMockCreationSettings().getDefaultAnswer();
+		TransactionTemplate otherExecution = new TransactionTemplate(transactions.getTransactionManager());
+		otherExecution.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+		doAnswer(invocation -> {
+			otherExecution.executeWithoutResult(status -> idempotencyRecords.findAll()
+				.forEach(record -> ReflectionTestUtils.setField(record, "executionId", "other-execution")));
+			return repositoryAnswer.answer(invocation);
+		}).when(submissions).save(any(AnswerSubmitRecordEntity.class));
+		// when
+		mockMvc.perform(post(path()).header("Idempotency-Key", clientKey)
+				.contentType(MediaType.APPLICATION_JSON).content(body))
+			.andExpect(status().isConflict())
+			.andExpect(jsonPath("$.code").value("C-005"));
+		// then
+		assertThat(submissions.findAllByQuestionId(fixture.questionId())).isEmpty();
+		IdempotencyRecordEntity record = idempotencyRecords.findAll().getFirst();
+		assertThat(record.isCompleted()).isFalse();
+		assertThat(record.getExecutionId()).isEqualTo("other-execution");
+	}
+
+	private IdempotencyRecordEntity saveProcessingRecord(String content, LocalDateTime leaseUntil) {
+		IdempotencyRequest request = new IdempotencyRequest(fixture.userId(), HashUtil.sha256Hex(path()),
+			HashUtil.sha256Hex(clientKey), HashUtil.sha256Hex(content));
+		return idempotencyRecords.save(IdempotencyRecordEntity.processing(request, "abandoned-execution", leaseUntil));
+	}
+
 	private MvcResult submit(String content) throws Exception {
 		return mockMvc.perform(post(path()).header("Idempotency-Key", clientKey)
 				.contentType(MediaType.APPLICATION_JSON).content(content))
@@ -270,11 +372,6 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 
 	private String path() {
 		return "/api/v1/question-sets/" + fixture.questionSetId() + "/questions/" + fixture.questionId() + "/submit";
-	}
-
-	private String digest(String value) throws Exception {
-		return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-			.digest(value.getBytes(StandardCharsets.UTF_8)));
 	}
 
 	private record Fixture(Long userId, Long teamId, Long membershipId, Long questionSetId, Long participantId,

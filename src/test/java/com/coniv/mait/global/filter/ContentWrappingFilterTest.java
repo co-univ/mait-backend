@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyRequestWrapper;
+import com.coniv.mait.global.idempotency.IdempotencyRequestWrapper;
 
 import jakarta.servlet.ServletException;
 
@@ -41,11 +41,11 @@ class ContentWrappingFilterTest {
 	}
 
 	@Test
-	@DisplayName("대상이 아닌 경로는 키가 있어도 원래 요청을 전달한다")
-	void unrelatedPathPassesOriginalRequest() throws Exception {
+	@DisplayName("멱등성 키가 없으면 원래 요청을 전달한다")
+	void requestWithoutKeyPassesOriginalRequest() throws Exception {
 		// given
-		MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/auth/login");
-		request.addHeader("Idempotency-Key", "key");
+		MockHttpServletRequest request = new MockHttpServletRequest("POST",
+			"/api/v1/question-sets/1/questions/2/submit");
 		// when / then
 		filter.doFilter(request, new MockHttpServletResponse(), (wrapped, response) ->
 			assertThat(wrapped).isSameAs(request));

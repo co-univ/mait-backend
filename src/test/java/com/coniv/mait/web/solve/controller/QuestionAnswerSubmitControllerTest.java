@@ -31,7 +31,6 @@ import com.coniv.mait.domain.solve.service.dto.AnswerSubmitRecordDto;
 import com.coniv.mait.domain.solve.service.dto.QuestionScorerDto;
 import com.coniv.mait.global.auth.model.MaitUser;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 @WebMvcTest(controllers = QuestionAnswerSubmitController.class)
@@ -54,15 +53,10 @@ class QuestionAnswerSubmitControllerTest {
 	private QuestionScorerService questionScorerService;
 
 	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
-
-	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
 
 	@BeforeEach
 	void setUp() throws Exception {
-		when(idempotencyInterceptor.preHandle(any(), any(), any())).thenReturn(true);
-
 		MaitUser user = MaitUser.builder().id(USER_ID).build();
 		var authentication = new UsernamePasswordAuthenticationToken(user, null, List.of());
 		var context = SecurityContextHolder.createEmptyContext();

@@ -24,7 +24,6 @@ import com.coniv.mait.domain.question.service.dto.MultipleQuestionDto;
 import com.coniv.mait.domain.question.service.dto.QuestionDto;
 import com.coniv.mait.domain.team.enums.TeamType;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 
 @WebMvcTest(controllers = AdminLookupController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -35,9 +34,6 @@ class AdminLookupControllerTest {
 
 	@MockitoBean
 	private AdminLookupService adminLookupService;
-
-	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
 
 	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;

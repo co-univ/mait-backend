@@ -28,7 +28,6 @@ import com.coniv.mait.domain.solve.service.dto.StudyGradeResultDto;
 import com.coniv.mait.domain.solve.service.dto.SubmitAnswerDto;
 import com.coniv.mait.domain.user.exception.UserRoleException;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 
 import jakarta.persistence.EntityNotFoundException;
 
@@ -44,9 +43,6 @@ class StudyModeControllerTest {
 
 	@MockitoBean
 	private QuestionSetStudyControlService questionSetStudyControlService;
-
-	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
 
 	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;

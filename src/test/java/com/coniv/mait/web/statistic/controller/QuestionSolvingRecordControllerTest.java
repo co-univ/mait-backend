@@ -23,7 +23,6 @@ import com.coniv.mait.domain.statistic.service.dto.MySolveRecordDto;
 import com.coniv.mait.domain.statistic.service.dto.QuestionSetStatisticDto;
 import com.coniv.mait.domain.statistic.service.dto.QuestionSetWinnerDto;
 import com.coniv.mait.global.filter.JwtAuthorizationFilter;
-import com.coniv.mait.global.interceptor.idempotency.IdempotencyInterceptor;
 import com.coniv.mait.web.statistic.controller.QuestionSolvingRecordController;
 
 @WebMvcTest(controllers = QuestionSolvingRecordController.class)
@@ -35,9 +34,6 @@ class QuestionSolvingRecordControllerTest {
 
 	@MockitoBean
 	private SolvingResultService solvingResultService;
-
-	@MockitoBean
-	private IdempotencyInterceptor idempotencyInterceptor;
 
 	@MockitoBean
 	private JwtAuthorizationFilter jwtAuthorizationFilter;
