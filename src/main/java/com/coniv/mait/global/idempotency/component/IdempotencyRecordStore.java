@@ -1,4 +1,4 @@
-package com.coniv.mait.global.idempotency;
+package com.coniv.mait.global.idempotency.component;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -10,6 +10,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+
+import com.coniv.mait.global.idempotency.dto.IdempotencyExecution;
+import com.coniv.mait.global.idempotency.dto.IdempotencyRequest;
+import com.coniv.mait.global.idempotency.entity.IdempotencyRecordEntity;
+import com.coniv.mait.global.idempotency.repository.IdempotencyRecordRepository;
 
 /**
  * 요청 처리 전후의 기록 변경을 업무 트랜잭션과 분리된 트랜잭션으로 확정한다.

@@ -1,4 +1,4 @@
-package com.coniv.mait.global.idempotency;
+package com.coniv.mait.global.idempotency.enums;
 
 import lombok.AllArgsConstructor;
 import lombok.Getter;

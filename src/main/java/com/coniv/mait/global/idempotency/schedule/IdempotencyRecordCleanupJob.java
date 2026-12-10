@@ -1,4 +1,4 @@
-package com.coniv.mait.global.idempotency;
+package com.coniv.mait.global.idempotency.schedule;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -6,6 +6,8 @@ import java.time.LocalDateTime;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.coniv.mait.global.idempotency.repository.IdempotencyRecordRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

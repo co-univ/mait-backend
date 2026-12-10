@@ -1,4 +1,4 @@
-package com.coniv.mait.global.idempotency;
+package com.coniv.mait.global.idempotency.repository;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -7,6 +7,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import com.coniv.mait.global.idempotency.entity.IdempotencyRecordEntity;
+import com.coniv.mait.global.idempotency.enums.IdempotencyStatus;
 
 public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRecordEntity, Long> {
 
@@ -18,7 +21,7 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
 		set r.executionId = :executionId, r.leaseUntil = :leaseUntil, r.modifiedAt = :now
 		where r.id = :id
 			and r.executionId = :expiredExecutionId
-			and r.status = com.coniv.mait.global.idempotency.IdempotencyStatus.PROCESSING
+			and r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.PROCESSING
 			and r.leaseUntil < :now
 		""")
 	int takeOverExpired(@Param("id") Long id, @Param("expiredExecutionId") String expiredExecutionId,
@@ -28,11 +31,11 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
 	@Modifying(flushAutomatically = true)
 	@Query("""
 		update IdempotencyRecordEntity r
-		set r.status = com.coniv.mait.global.idempotency.IdempotencyStatus.COMPLETED,
+		set r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.COMPLETED,
 			r.responseStatus = :responseStatus, r.responseBody = :responseBody, r.modifiedAt = :now
 		where r.id = :id
 			and r.executionId = :executionId
-			and r.status = com.coniv.mait.global.idempotency.IdempotencyStatus.PROCESSING
+			and r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.PROCESSING
 		""")
 	int complete(@Param("id") Long id, @Param("executionId") String executionId,
 		@Param("responseStatus") int responseStatus, @Param("responseBody") String responseBody,
@@ -43,7 +46,7 @@ public interface IdempotencyRecordRepository extends JpaRepository<IdempotencyRe
 		delete from IdempotencyRecordEntity r
 		where r.id = :id
 			and r.executionId = :executionId
-			and r.status = com.coniv.mait.global.idempotency.IdempotencyStatus.PROCESSING
+			and r.status = com.coniv.mait.global.idempotency.enums.IdempotencyStatus.PROCESSING
 		""")
 	int release(@Param("id") Long id, @Param("executionId") String executionId);
 

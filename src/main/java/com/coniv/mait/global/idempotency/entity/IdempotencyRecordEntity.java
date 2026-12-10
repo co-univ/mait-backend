@@ -1,8 +1,10 @@
-package com.coniv.mait.global.idempotency;
+package com.coniv.mait.global.idempotency.entity;
 
 import java.time.LocalDateTime;
 
 import com.coniv.mait.global.entity.BaseTimeEntity;
+import com.coniv.mait.global.idempotency.dto.IdempotencyRequest;
+import com.coniv.mait.global.idempotency.enums.IdempotencyStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

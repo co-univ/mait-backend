@@ -60,6 +60,9 @@ import com.coniv.mait.domain.user.entity.UserEntity;
 import com.coniv.mait.domain.user.repository.UserEntityRepository;
 import com.coniv.mait.global.auth.jwt.JwtTokenProvider;
 import com.coniv.mait.global.auth.model.MaitUser;
+import com.coniv.mait.global.idempotency.dto.IdempotencyRequest;
+import com.coniv.mait.global.idempotency.entity.IdempotencyRecordEntity;
+import com.coniv.mait.global.idempotency.repository.IdempotencyRecordRepository;
 import com.coniv.mait.global.util.HashUtil;
 import com.coniv.mait.login.WithCustomUser;
 import com.coniv.mait.web.integration.BaseIntegrationTest;
@@ -281,8 +284,11 @@ class IdempotencyIntegrationTest extends BaseIntegrationTest {
 	@DisplayName("정답 제출 후 같은 키로 재요청하면 이미 정답 처리됨(QS-003) 대신 최초 200 응답을 반환한다")
 	void correctSubmissionReplaysFirstResponse() throws Exception {
 		// given
-		transactions.executeWithoutResult(status -> choices.save(MultipleChoiceEntity.builder()
-			.question((MultipleQuestionEntity)questions.findById(fixture.questionId()).orElseThrow()).number(1).isCorrect(true).build()));
+		transactions.executeWithoutResult(status -> {
+			MultipleQuestionEntity question = (MultipleQuestionEntity)questions.findById(fixture.questionId())
+				.orElseThrow();
+			choices.save(MultipleChoiceEntity.builder().question(question).number(1).isCorrect(true).build());
+		});
 		// when
 		MvcResult first = submit(body);
 		MvcResult replay = submit(body);
